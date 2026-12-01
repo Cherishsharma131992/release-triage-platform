@@ -40,11 +40,12 @@ npx playwright install chromium   # once, or set DEMO_CHROME_PATH to an existing
 npm run demo:live                 # dashboard: http://localhost:4000
 ```
 
-This command runs a real pipeline end to end. Only Zephyr and Jira are replaced by JSON exports in `applications/demo-shop/integrations`, because they need accounts:
+This command runs a real pipeline end to end. Unless `.env` selects live tools, test cases and Jira issues come from JSON exports, because they need accounts:
 
 1. Starts the **demo shop** (`applications/demo-shop/app`) with injected bugs (`BUGS=vat,search`).
 2. Runs a **real Playwright suite** (`applications/demo-shop/automation-scripts`, 14 tests). The `allure-playwright` reporter writes real Allure results with real screenshots to `applications/demo-shop/allure-reports/live/<run>`.
 3. Starts the platform with live Allure (`RESULTS_ADAPTER=live`) and **real Playwright MCP re-runs** (`REVALIDATION_ADAPTER=live`) against the shop. Zephyr test cases and Jira issues come from `applications/demo-shop/test-cases/test-cases.json` and `project-management/jira/data/jira-issues.json` (`TCM_ADAPTER=file`, `DEFECTS_ADAPTER=file`).
+4. Waits until the run is assessed (including the Playwright MCP re-runs), prints a summary, and opens the dashboard in your default browser (`OPEN_DASHBOARD=false` to skip).
 
 | Test | Failure cause in the demo | Expected triage |
 |---|---|---|
