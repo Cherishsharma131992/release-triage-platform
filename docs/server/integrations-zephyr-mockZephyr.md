@@ -1,4 +1,4 @@
-# File: `server/src/integrations/zephyr/mockZephyr.ts`
+# File: `failure-triage-dashboard/mock-data/mockZephyr.ts`
 
 **What it is:** Pretends to be Zephyr. Returns the canned test cases from
 `../mock-data/testCases.ts` when asked.

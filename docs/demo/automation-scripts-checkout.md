@@ -1,4 +1,4 @@
-# File: `demo/automation-scripts/checkout.spec.ts`
+# File: `applications/demo-shop/automation-scripts/checkout.spec.ts`
 
 **What it is:** Checkout tests, including the German-VAT assertion that hits
 the injected VAT bug (DEMO-T6 → reproduced on every re-run → the

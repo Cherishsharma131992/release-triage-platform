@@ -1,4 +1,4 @@
-# File: `server/src/integrations/playwright-mcp/mockPlaywrightMcp.ts`
+# File: `failure-triage-dashboard/playwright-mcp/mockPlaywrightMcp.ts`
 
 **What it is:** Pretends to re-run tests in a browser. Instead of launching
 Chrome it looks up each test case's *scripted* re-run outcome (reproduced /

@@ -1,4 +1,4 @@
-# File: `demo/integrations/zephyr/zephyr-testcases.json`
+# File: `applications/demo-shop/test-cases/test-cases.json`
 
 **What it is:** The stand-in Zephyr export: the DEMO-T* test cases with
 names, objectives, steps (in the grammar the re-run engine understands),

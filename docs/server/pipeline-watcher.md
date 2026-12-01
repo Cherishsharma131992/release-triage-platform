@@ -1,4 +1,4 @@
-# File: `server/src/pipeline/watcher.ts`
+# File: `failure-triage-dashboard/server/src/pipeline/watcher.ts`
 
 **What it is:** The scanner. On a timer it lists finished executions, skips
 ones already assessed, and triages the new ones (oldest first). There's also

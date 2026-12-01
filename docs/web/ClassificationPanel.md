@@ -1,4 +1,4 @@
-# File: `web/src/components/ClassificationPanel.tsx`
+# File: `failure-triage-dashboard/web/src/components/ClassificationPanel.tsx`
 
 **What it is:** Summary of the AI's verdicts: how many failures were
 classified as application defects, timing, environment, test-data,

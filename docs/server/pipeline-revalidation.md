@@ -1,4 +1,4 @@
-# File: `server/src/pipeline/revalidation.ts`
+# File: `failure-triage-dashboard/server/src/pipeline/revalidation.ts`
 
 **What it is:** Decides what the browser re-runs *mean*. After the configured
 attempts it labels the result:

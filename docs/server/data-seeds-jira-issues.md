@@ -1,4 +1,4 @@
-# File: `server/data-seeds/jira-issues.json`
+# File: `failure-triage-dashboard/mock-data/jira-issues.json`
 
 **What it is:** The bundled set of fake Jira issues (SHOP-*) used when the
 defect tracker runs in `mock` mode. It is plain JSON read by the **file

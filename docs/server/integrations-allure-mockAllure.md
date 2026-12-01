@@ -1,4 +1,4 @@
-# File: `server/src/integrations/allure/mockAllure.ts`
+# File: `failure-triage-dashboard/allure/mockAllure.ts`
 
 **What it is:** Pretends to be an Allure report source. Returns three canned
 executions (rc.3, rc.4, rc.5) whose failures are drawn from the fake failure

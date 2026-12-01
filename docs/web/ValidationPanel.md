@@ -1,4 +1,4 @@
-# File: `web/src/components/ValidationPanel.tsx`
+# File: `failure-triage-dashboard/web/src/components/ValidationPanel.tsx`
 
 **What it is:** Summarizes the browser re-runs: how many were reproduced,
 not reproduced, intermittent, inconclusive or not eligible — each a link to

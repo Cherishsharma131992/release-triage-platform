@@ -1,4 +1,4 @@
-# File: `server/src/store/store.ts`
+# File: `failure-triage-dashboard/server/src/store/store.ts`
 
 **What it is:** The database layer (SQLite via better-sqlite3). It stores
 executions, failure records, history, assessments, waivers, and file

@@ -1,4 +1,4 @@
-# File: `demo/application/server.mjs`
+# File: `applications/demo-shop/app/server.mjs`
 
 **What it is:** A tiny self-contained web shop (no dependencies, plain
 Node): home page with recommendations, product catalog + search, cart,

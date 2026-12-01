@@ -1,10 +1,10 @@
-# File: `server/src/integrations/index.ts`
+# File: `failure-triage-dashboard/server/src/integrations/index.ts`
 
 **What it is:** The **adapter chooser**. At startup it reads the environment
 variables (`ADAPTER_MODE`, `RESULTS_ADAPTER`, `TCM_ADAPTER`, `DEFECTS_ADAPTER`,
 `REVALIDATION_ADAPTER`) and builds the four adapters:
 
-- `mock` → the pretend adapters (demo/test data baked in)
+- `mock` → the pretend adapters (applications/demo-shop/test data baked in)
 - `live` → real Allure folder, real Zephyr, real Jira, real Playwright
 - `file` → JSON export files standing in for Zephyr/Jira
 

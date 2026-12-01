@@ -1,4 +1,4 @@
-# File: `server/src/bootstrap.ts`
+# File: `failure-triage-dashboard/server/src/bootstrap.ts`
 
 **What it is:** The wiring room. In a few lines it creates the store, builds
 the four adapters from the environment, seeds demo data if appropriate,

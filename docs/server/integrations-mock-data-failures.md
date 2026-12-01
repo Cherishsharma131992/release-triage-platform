@@ -1,4 +1,4 @@
-# File: `server/src/integrations/mock-data/failures.ts`
+# File: `failure-triage-dashboard/mock-data/failures.ts`
 
 **What it is:** The mock storybook: a library of fake failures (error
 messages, stack traces), seeds of *past* executions (so history matching has

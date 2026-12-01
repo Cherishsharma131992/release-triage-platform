@@ -1,4 +1,4 @@
-# File: `server/package.json`
+# File: `failure-triage-dashboard/server/package.json`
 
 **What it is:** The server's own settings: its name, its npm dependencies
 (Express for the API, better-sqlite3 for the database, zod for input

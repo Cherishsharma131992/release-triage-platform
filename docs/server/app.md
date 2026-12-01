@@ -1,4 +1,4 @@
-# File: `server/src/app.ts`
+# File: `failure-triage-dashboard/server/src/app.ts`
 
 **What it is:** The **HTTP API** — every URL the dashboard (or CI) calls:
 

@@ -1,4 +1,4 @@
-# File: `web/src/App.tsx`
+# File: `failure-triage-dashboard/web/src/App.tsx`
 
 **What it is:** The whole dashboard page. It loads the latest assessment
 from the API, lays out all the panels (decision banner, health, criteria,

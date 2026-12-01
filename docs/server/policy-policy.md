@@ -1,4 +1,4 @@
-# File: `server/src/policy/policy.ts`
+# File: `failure-triage-dashboard/server/src/policy/policy.ts`
 
 **What it is:** Loads `release-policy.yaml` into typed objects the engine
 uses, and computes a **hash** of the policy so every stored decision records

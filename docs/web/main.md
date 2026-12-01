@@ -1,4 +1,4 @@
-# File: `web/src/main.tsx`
+# File: `failure-triage-dashboard/web/src/main.tsx`
 
 **What it is:** React's ignition file — mounts `<App/>` into the HTML page.
 

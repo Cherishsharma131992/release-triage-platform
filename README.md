@@ -40,11 +40,11 @@ npx playwright install chromium   # once, or set DEMO_CHROME_PATH to an existing
 npm run demo:live                 # dashboard: http://localhost:4000
 ```
 
-This command runs a real pipeline end to end. Only Zephyr and Jira are replaced by JSON exports in `demo/integrations`, because they need accounts:
+This command runs a real pipeline end to end. Only Zephyr and Jira are replaced by JSON exports in `applications/demo-shop/integrations`, because they need accounts:
 
-1. Starts the **demo shop** (`demo/application`) with injected bugs (`BUGS=vat,search`).
-2. Runs a **real Playwright suite** (`demo/automation-scripts`, 14 tests). The `allure-playwright` reporter writes real Allure results with real screenshots to `demo/allure-reports/live/<run>`.
-3. Starts the platform with live Allure (`RESULTS_ADAPTER=live`) and **real Playwright MCP re-runs** (`REVALIDATION_ADAPTER=live`) against the shop. Zephyr test cases and Jira issues come from `demo/integrations/zephyr/zephyr-testcases.json` and `demo/integrations/jira/jira-issues.json` (`TCM_ADAPTER=file`, `DEFECTS_ADAPTER=file`).
+1. Starts the **demo shop** (`applications/demo-shop/app`) with injected bugs (`BUGS=vat,search`).
+2. Runs a **real Playwright suite** (`applications/demo-shop/automation-scripts`, 14 tests). The `allure-playwright` reporter writes real Allure results with real screenshots to `applications/demo-shop/allure-reports/live/<run>`.
+3. Starts the platform with live Allure (`RESULTS_ADAPTER=live`) and **real Playwright MCP re-runs** (`REVALIDATION_ADAPTER=live`) against the shop. Zephyr test cases and Jira issues come from `applications/demo-shop/test-cases/test-cases.json` and `project-management/jira/data/jira-issues.json` (`TCM_ADAPTER=file`, `DEFECTS_ADAPTER=file`).
 
 | Test | Failure cause in the demo | Expected triage |
 |---|---|---|
@@ -59,39 +59,46 @@ Add `HEADED=1` to watch Chrome run the suite and the Playwright MCP re-runs, slo
 
 ## Project structure
 
+Loosely coupled: each tool or application lives in its own folder and plugs into the dashboard through `failure-triage-dashboard/contracts`.
+
 ```
-server/                         Triage platform API (the application)
-  src/integrations/             One folder per external tool
-    jira/                       Jira Cloud REST + JSON-export adapters
-    zephyr/                     Zephyr Scale REST, JSON-export and mock adapters
-    testrail/                   TestRail REST adapter + import
-    allure/                     Allure results reader + mock
-    playwright-mcp/             Playwright MCP re-validation, step grammar, mock
-    shared/  mock-data/         HTTP/JSON helpers, mock fixtures
-    index.ts  mock.ts  types.ts Adapter selection, mock factory, contracts
-  src/pipeline  ai  policy  store  domain
-web/                            Executive dashboard (React + Vite)
-demo/                           Test automation framework for the live demo
-  application/                  Demo shop under test (injectable bugs)
-  automation-scripts/           Playwright specs
-  integrations/jira/            Jira issues export
-  integrations/zephyr/          Zephyr test cases export + Allure TMS link helper
-  allure-reports/               Allure results per run (git-ignored)
-  playwright.config.ts  run-live-demo.mjs
+project-management/
+  jira/                    Jira Cloud + JSON-export adapters, issue export (data/), tests
+test-case-management/
+  testrail/                TestRail adapter, import command, key map (mapping/), tests
+  zephyr/                  Zephyr Scale + JSON-export adapters, import command, key map (mapping/), tests
+applications/
+  demo-shop/               Application under test and how to run it
+    app/                   Demo shop (injectable bugs)
+    automation-scripts/    Playwright specs (+ support/tcmLink.ts: Allure → test case links)
+    allure-reports/        Allure results per run (git-ignored)
+    test-cases/            Source test-case catalog used by the import commands
+    playwright.config.ts  run-live-demo.mjs  run-demo.cmd
+failure-triage-dashboard/
+  contracts/               Domain model + interfaces every integration implements (adapters, plugins)
+  server/                  API, triage pipeline, AI, policy, store; src/integrations/registry.ts lists plugins
+  web/                     Dashboard (React + Vite)
+  allure/                  Reads Allure results of any application
+  playwright-mcp/          Re-runs failures through Playwright MCP
+  mock-data/               Built-in mock fixtures (ADAPTER_MODE=mock)
 ```
+
+### Adding a tool or application
+- **Test case or project management tool:** add a folder (e.g. `test-case-management/xray/`) with an adapter implementing `TestCaseManagementAdapter` or `DefectTrackerAdapter` from `failure-triage-dashboard/contracts/adapters.ts`, and an `index.ts` exporting `plugins` (kind + selector value). Add it to `failure-triage-dashboard/server/src/integrations/registry.ts`, then select it with `TCM_ADAPTER=<mode>` / `DEFECTS_ADAPTER=<mode>`.
+- **Application:** add `applications/<name>/` with its code, automation scripts and Allure output, and point `ALLURE_RESULTS_DIR` at its results.
 
 ## Architecture
 
 | Area | Location |
 |---|---|
-| Domain model | `server/src/domain/types.ts` |
-| Integration adapters (contracts, live, file and mock) | `server/src/integrations` |
-| Fingerprinting, history, Jira correlation, re-validation | `server/src/pipeline` |
-| AI providers (built-in heuristic, OpenAI/Anthropic) | `server/src/ai` |
-| Release policy (YAML + engine) | `server/config/release-policy.yaml`, `server/src/policy` |
-| SQLite store (history, assessments, waivers, artifacts) | `server/src/store` |
-| REST API | `server/src/app.ts` |
-| Dashboard (React + Vite) | `web/src` |
+| Domain model | `failure-triage-dashboard/contracts/domain.ts` |
+| Integration contracts / plugin registry | `failure-triage-dashboard/contracts`, `failure-triage-dashboard/server/src/integrations` |
+| Fingerprinting, history, Jira correlation, re-validation | `failure-triage-dashboard/server/src/pipeline` |
+| AI providers (built-in heuristic, OpenAI/Anthropic) | `failure-triage-dashboard/server/src/ai` |
+| Release policy (YAML + engine) | `failure-triage-dashboard/server/config/release-policy.yaml`, `failure-triage-dashboard/server/src/policy` |
+| SQLite store (history, assessments, waivers, artifacts) | `failure-triage-dashboard/server/src/store` |
+| REST API | `failure-triage-dashboard/server/src/app.ts` |
+| Dashboard (React + Vite) | `failure-triage-dashboard/web/src` |
 
 ### Key principles
 - **The LLM never decides.** AI classifies and explains; the release decision comes only from the versioned YAML policy. Every assessment records the policy version and hash and the AI model/version.
@@ -103,8 +110,8 @@ demo/                           Test automation framework for the live demo
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `4000` | HTTP port |
-| `DB_PATH` | `server/data/triage.db` | SQLite file |
-| `POLICY_PATH` | `server/config/release-policy.yaml` | Release policy |
+| `DB_PATH` | `failure-triage-dashboard/server/data/triage.db` | SQLite file |
+| `POLICY_PATH` | `failure-triage-dashboard/server/config/release-policy.yaml` | Release policy |
 | `ADAPTER_MODE` | `mock` | `mock` or `live`; per-integration overrides below |
 | `SEED_DEMO_DATA` | `true` with mock results | Seed demo history/waivers |
 | `MOCK_UNAVAILABLE` | – | Simulate outages, e.g. `jira,playwright` |
@@ -147,7 +154,7 @@ npm run testrail:import -- --dry-run
 npm run testrail:import        # creates the 14 cases (separated steps) under section "Failure Triage Demo" / <component>
 TCM_ADAPTER=testrail
 ```
-Keys are TestRail case IDs (`C123`). Component, business-critical, revalidation and script path are written as lines in the case's Preconditions (`Component: …`, `Business critical: yes`, `Playwright revalidation: approved`, `Automation script: …`), so no TestRail custom fields are needed; cases created by hand without them still load. The import writes `demo/integrations/testrail/testrail-key-map.json`; with `TCM_ADAPTER=testrail` the Playwright specs report the TestRail IDs and link to the case. To link a Jira bug directly to a case, add the case ID (e.g. `C51`) as a label or in the summary; with `TCM_ADAPTER=testrail` the Jira adapter looks for `C\d+` keys.
+Keys are TestRail case IDs (`C123`). Component, business-critical, revalidation and script path are written as lines in the case's Preconditions (`Component: …`, `Business critical: yes`, `Playwright revalidation: approved`, `Automation script: …`), so no TestRail custom fields are needed; cases created by hand without them still load. The import writes `test-case-management/testrail/mapping/testrail-key-map.json`; with `TCM_ADAPTER=testrail` the Playwright specs report the TestRail IDs and link to the case. To link a Jira bug directly to a case, add the case ID (e.g. `C51`) as a label or in the summary; with `TCM_ADAPTER=testrail` the Jira adapter looks for `C\d+` keys.
 
 Importing the demo test cases into your Zephyr Scale project (one-time, safe to re-run: cases whose name already exists are skipped):
 ```
@@ -156,7 +163,7 @@ ZEPHYR_PROJECT_KEY=SCRUM          # defaults to the first JIRA_PROJECT_KEYS entr
 npm run zephyr:import -- --dry-run   # shows what would be created
 npm run zephyr:import                # creates the 14 cases (with steps) in folder "Failure Triage Demo"
 ```
-Component, business-critical and revalidation flags are stored as labels and the script path as an `Automation script:` line in the objective, so no Zephyr custom fields are needed. The import writes `demo/integrations/zephyr/zephyr-key-map.json` (local key → Zephyr key, e.g. `DEMO-T1` → `SCRUM-T1`); with `TCM_ADAPTER=live` the Playwright specs report the Zephyr keys, so the platform reads the cases from Zephyr. Jira bugs should reference the Zephyr keys (e.g. label `SCRUM-T4`) to be linked directly.
+Component, business-critical and revalidation flags are stored as labels and the script path as an `Automation script:` line in the objective, so no Zephyr custom fields are needed. The import writes `test-case-management/zephyr/mapping/zephyr-key-map.json` (local key → Zephyr key, e.g. `DEMO-T1` → `SCRUM-T1`); with `TCM_ADAPTER=live` the Playwright specs report the Zephyr keys, so the platform reads the cases from Zephyr. Jira bugs should reference the Zephyr keys (e.g. label `SCRUM-T4`) to be linked directly.
 
 | Integration | Switch | Live settings |
 |---|---|---|
@@ -174,4 +181,4 @@ Navigate to /login                      Click button "Sign in"      Click {getBy
 Enter "qa@shop.io" into "Email"         Fill "Password" with "x"    Select "EUR" from "Currency"
 Press Enter                             Wait 2 seconds              Verify text "Welcome back" is visible
 ```
-Every quoted string in a step's *expected result* is asserted as visible text. The real-browser test runs with `PLAYWRIGHT_MCP_E2E=1 npm test -w server`.
+Every quoted string in a step's *expected result* is asserted as visible text. The real-browser test runs with `PLAYWRIGHT_MCP_E2E=1 npm test -w @rtp/server`.

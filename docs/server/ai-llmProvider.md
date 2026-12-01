@@ -1,4 +1,4 @@
-# File: `server/src/ai/llmProvider.ts`
+# File: `failure-triage-dashboard/server/src/ai/llmProvider.ts`
 
 **What it is:** The optional **real LLM** provider (OpenAI or Anthropic). It
 first asks the heuristic provider for a baseline answer, then sends the

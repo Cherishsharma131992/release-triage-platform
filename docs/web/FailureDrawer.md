@@ -1,4 +1,4 @@
-# File: `web/src/components/FailureDrawer.tsx`
+# File: `failure-triage-dashboard/web/src/components/FailureDrawer.tsx`
 
 **What it is:** The drill-down panel for one failure: the AI's reasoning and
 signals, the error and stack trace, history stats, the Jira match, every

@@ -7,7 +7,7 @@ where to put compiled output, which files to include.
 JavaScript before Node.js or the browser can run it. These files control that
 translation.
 
-- `server/tsconfig.json` — rules while developing the server.
-- `server/tsconfig.build.json` — rules for the production build.
-- `web/tsconfig.json` — rules for the dashboard code.
-- `demo/tsconfig.json` — rules for the demo tests.
+- `failure-triage-dashboard/server/tsconfig.json` — rules while developing the server.
+- `failure-triage-dashboard/server/tsconfig.build.json` — rules for the production build.
+- `failure-triage-dashboard/web/tsconfig.json` — rules for the dashboard code.
+- `applications/demo-shop/tsconfig.json` — rules for the demo tests.

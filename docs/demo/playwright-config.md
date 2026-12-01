@@ -1,4 +1,4 @@
-# File: `demo/playwright.config.ts`
+# File: `applications/demo-shop/playwright.config.ts`
 
 **What it is:** Playwright's settings for the demo suite: where tests live,
 which browser, the Allure reporter (writes the files the platform reads),
