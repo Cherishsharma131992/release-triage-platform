@@ -15,7 +15,7 @@ export interface PlaywrightMcpConfig {
   executablePath: string | null;
   extraArgs: string[];
   stepTimeoutMs: number;
-  /** Spawned browser runs headless unless PLAYWRIGHT_MCP_HEADLESS=false (useful for watching re-runs). */
+  /** Spawned browser is headed (visible) unless PLAYWRIGHT_MCP_HEADLESS=true, e.g. on CI or a server without a display. */
   headless: boolean;
   /** Pause between steps, e.g. to follow a headed re-run. */
   stepDelayMs: number;
@@ -28,7 +28,7 @@ export function playwrightMcpConfigFromEnv(env: NodeJS.ProcessEnv): PlaywrightMc
     executablePath: env.PLAYWRIGHT_MCP_EXECUTABLE_PATH?.trim() || null,
     extraArgs: (env.PLAYWRIGHT_MCP_ARGS ?? '').split(' ').filter(Boolean),
     stepTimeoutMs: Number(env.PLAYWRIGHT_MCP_STEP_TIMEOUT_MS ?? 60_000),
-    headless: (env.PLAYWRIGHT_MCP_HEADLESS ?? 'true').toLowerCase() !== 'false',
+    headless: (env.PLAYWRIGHT_MCP_HEADLESS ?? 'false').toLowerCase() === 'true',
     stepDelayMs: Number(env.PLAYWRIGHT_MCP_STEP_DELAY_MS ?? 0),
   };
 }

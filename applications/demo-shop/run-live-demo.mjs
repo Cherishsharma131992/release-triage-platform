@@ -19,7 +19,8 @@ const shopUrl = `http://127.0.0.1:${shopPort}`;
 const port = Number(env.PORT ?? 4000);
 const bugs = env.BUGS ?? 'vat,search';
 const release = env.DEMO_RELEASE ?? '1.0.0';
-const headed = env.HEADED === '1' || env.HEADED === 'true';
+// Headed by default (suite and Playwright MCP re-runs); HEADED=0 runs headless (CI).
+const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
 const runId = `demo-run-${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
 const resultsRoot = path.join(demoDir, 'allure-reports', 'live');
 const children = [];
@@ -137,7 +138,8 @@ try {
         REVALIDATION_ADAPTER: 'live',
         PLAYWRIGHT_BASE_URL: shopUrl,
         PLAYWRIGHT_MCP_EXECUTABLE_PATH: browserPath,
-        ...(headed ? { PLAYWRIGHT_MCP_HEADLESS: 'false', PLAYWRIGHT_MCP_STEP_DELAY_MS: env.PLAYWRIGHT_MCP_STEP_DELAY_MS ?? '600' } : {}),
+        PLAYWRIGHT_MCP_HEADLESS: headed ? 'false' : 'true',
+        ...(headed ? { PLAYWRIGHT_MCP_STEP_DELAY_MS: env.PLAYWRIGHT_MCP_STEP_DELAY_MS ?? '600' } : {}),
       },
     });
   }

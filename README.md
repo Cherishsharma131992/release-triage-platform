@@ -56,7 +56,7 @@ This command runs a real pipeline end to end. Unless `.env` selects live tools, 
 | DEMO-T11 Inventory health | Service not running (`ECONNREFUSED`) | Environment |
 | DEMO-T12 Loyalty login | Seed user missing | Test data |
 
-Add `HEADED=1` to watch Chrome run the suite and the Playwright MCP re-runs, slowed down (`SLOW_MO`, `PLAYWRIGHT_MCP_STEP_DELAY_MS`). Run it again to add another execution; history then marks repeats as recurring. Use `BUGS=` (empty) for a clean build.
+Chrome runs headed (visible) for both the suite and the Playwright MCP re-runs, slowed down so you can follow it (`SLOW_MO`, `PLAYWRIGHT_MCP_STEP_DELAY_MS`). Set `HEADED=0` for headless runs (CI); a dashboard started on its own (`npm start`) also re-runs headed unless `PLAYWRIGHT_MCP_HEADLESS=true`. Run it again to add another execution; history then marks repeats as recurring. Use `BUGS=` (empty) for a clean build.
 
 ## Project structure
 
