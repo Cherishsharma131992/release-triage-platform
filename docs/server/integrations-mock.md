@@ -1,4 +1,4 @@
-# File: `server/src/integrations/mock.ts`
+# File: `failure-triage-dashboard/server/src/integrations/mock.ts`
 
 **What it is:** The factory that builds the four **pretend** adapters
 (mock Allure, mock Zephyr, mock Playwright — plus the bundled Jira seed

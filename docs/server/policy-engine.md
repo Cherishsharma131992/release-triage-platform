@@ -1,4 +1,4 @@
-# File: `server/src/policy/engine.ts`
+# File: `failure-triage-dashboard/server/src/policy/engine.ts`
 
 **What it is:** The judge. It evaluates every rule in the release policy
 against the finished assessment: pass rate, business-critical failures,

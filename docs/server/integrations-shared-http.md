@@ -1,4 +1,4 @@
-# File: `server/src/integrations/shared/http.ts`
+# File: `failure-triage-dashboard/contracts/http.ts`
 
 **What it is:** A small shared toolkit for talking to real web APIs. It adds
 timeouts (so a hung server can't hang us), turns error replies into readable

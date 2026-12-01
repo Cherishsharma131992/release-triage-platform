@@ -1,4 +1,4 @@
-# File: `server/src/integrations/mock-data/testCases.ts`
+# File: `failure-triage-dashboard/mock-data/testCases.ts`
 
 **What it is:** The fake Zephyr test cases for mock mode — names, steps,
 priorities, business-critical flags, script paths and re-run approval flags.

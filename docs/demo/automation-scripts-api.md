@@ -1,4 +1,4 @@
-# File: `demo/automation-scripts/api.spec.ts`
+# File: `applications/demo-shop/automation-scripts/api.spec.ts`
 
 **What it is:** Tests hitting the shop's backend endpoints directly —
 inventory health (deliberately fails: service down → ENVIRONMENT),

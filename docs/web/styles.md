@@ -1,4 +1,4 @@
-# File: `web/src/styles.css`
+# File: `failure-triage-dashboard/web/src/styles.css`
 
 **What it is:** All the dashboard's styling: layout grid, panel cards, the
 colored decision banner (green/amber/red), tables, badges for categories and

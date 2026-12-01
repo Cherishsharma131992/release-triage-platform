@@ -1,4 +1,4 @@
-# File: `web/package.json`
+# File: `failure-triage-dashboard/web/package.json`
 
 **What it is:** The dashboard's settings: React, Vite (the tool that serves
 and bundles the frontend), TypeScript, and its scripts (`dev`, `build`,

@@ -1,4 +1,4 @@
-# File: `server/src/pipeline/history.ts`
+# File: `failure-triage-dashboard/server/src/pipeline/history.ts`
 
 **What it is:** Answers "what does the past say about this failure?" Using
 fingerprints it reports: first/last seen, how many builds and releases it

@@ -1,4 +1,4 @@
-# File: `server/config/release-policy.yaml`
+# File: `failure-triage-dashboard/server/config/release-policy.yaml`
 
 **What it is:** The **release rulebook**, in a readable YAML file. It
 declares the thresholds and hard rules, e.g. minimum pass rate, whether

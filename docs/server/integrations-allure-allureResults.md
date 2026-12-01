@@ -1,4 +1,4 @@
-# File: `server/src/integrations/allure/allureResults.ts`
+# File: `failure-triage-dashboard/allure/allureResults.ts`
 
 **What it is:** Reads a real **Allure results folder** — the `*-result.json`
 files Playwright/pytest/etc. produce — and turns them into the platform's

@@ -1,4 +1,4 @@
-# File: `server/src/ai/heuristicProvider.ts`
+# File: `failure-triage-dashboard/server/src/ai/heuristicProvider.ts`
 
 **What it is:** The default brain — no API key, no internet needed. It's a
 carefully ordered set of explainable rules, e.g.:

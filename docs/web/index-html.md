@@ -1,4 +1,4 @@
-# File: `web/index.html`
+# File: `failure-triage-dashboard/web/index.html`
 
 **What it is:** The empty HTML shell the app mounts into (title, root div,
 script tag).

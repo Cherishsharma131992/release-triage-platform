@@ -1,4 +1,4 @@
-# File: `server/src/pipeline/jiraCorrelation.ts`
+# File: `failure-triage-dashboard/server/src/pipeline/jiraCorrelation.ts`
 
 **What it is:** The matchmaker between failures and Jira issues. It scores
 candidates by several methods: a direct test-case link (strongest), matching

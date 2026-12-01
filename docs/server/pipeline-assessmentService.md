@@ -1,4 +1,4 @@
-# File: `server/src/pipeline/assessmentService.ts`
+# File: `failure-triage-dashboard/server/src/pipeline/assessmentService.ts`
 
 **What it is:** The **conductor**. `assess(executionId)` runs the whole
 triage for one test run, in order:

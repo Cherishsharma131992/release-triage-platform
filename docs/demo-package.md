@@ -1,4 +1,4 @@
-# File: `demo/package.json`
+# File: `applications/demo-shop/package.json`
 
 **What it is:** The demo's settings: Playwright (the browser-testing tool)
 and the Allure reporter plugin that writes the result files the platform

@@ -1,4 +1,4 @@
-# File: `server/src/integrations/types.ts`
+# File: `failure-triage-dashboard/contracts/adapters.ts`
 
 **What it is:** The *contract* every connector must sign. It says:
 

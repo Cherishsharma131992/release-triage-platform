@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "dist"
+  },
+  "include": [
+    "src",
+    "../contracts",
+    "../allure",
+    "../playwright-mcp",
+    "../mock-data",
+    "../../project-management",
+    "../../test-case-management"
+  ],
+  "exclude": [
+    "../../**/test/**",
+    "../contracts/testing/**"
+  ]
+}

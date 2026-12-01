@@ -1,4 +1,4 @@
-# File: `server/src/util/text.ts`
+# File: `failure-triage-dashboard/server/src/util/text.ts`
 
 **What it is:** Text utilities: `sha1` for hashing, a tokenizer that removes
 filler words and stems endings (failing→fail), and `textSimilarity` — a

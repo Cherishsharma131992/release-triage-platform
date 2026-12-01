@@ -4,19 +4,19 @@
   "private": true,
   "description": "AI-powered automation failure triage and GO/NO-GO/HOLD release decision platform",
   "workspaces": [
-    "server",
-    "web",
-    "demo"
+    "failure-triage-dashboard/server",
+    "failure-triage-dashboard/web",
+    "applications/demo-shop"
   ],
   "scripts": {
-    "dev": "concurrently -n server,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
-    "build": "npm run build -w server && npm run build -w web",
-    "start": "npm run start -w server",
-    "test": "npm test -w server",
-    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
-    "demo:live": "npm run build && npm run live -w demo",
-    "zephyr:import": "npm run zephyr:import -w server --",
-    "testrail:import": "npm run testrail:import -w server --"
+    "dev": "concurrently -n server,web -c blue,magenta \"npm run dev -w @rtp/server\" \"npm run dev -w @rtp/web\"",
+    "build": "npm run build -w @rtp/server && npm run build -w @rtp/web",
+    "start": "npm run start -w @rtp/server",
+    "test": "npm test -w @rtp/server",
+    "typecheck": "npm run typecheck -w @rtp/server && npm run typecheck -w @rtp/web",
+    "demo:live": "npm run build && npm run live -w @rtp/demo-shop",
+    "zephyr:import": "npm run zephyr:import -w @rtp/server --",
+    "testrail:import": "npm run testrail:import -w @rtp/server --"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

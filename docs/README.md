@@ -20,9 +20,9 @@ a fixed rulebook (the release policy) → shows GO, NO-GO or HOLD on a dashboard
 - [overview.md](overview.md) — the whole platform on one page
 - [data-flow.md](data-flow.md) — what happens to a test result, step by step
 
-### Server (the brain) — `server/src/`
+### Server (the brain) — `failure-triage-dashboard/server/src/`
 - [Domain & shared shapes](server/domain-types.md)
-- Integrations (the "translators" to external tools) — `server/src/integrations/`:
+- Integrations (the "translators" to external tools) — `failure-triage-dashboard/server/src/integrations/`:
   [contract](server/integrations-types.md) ·
   [chooser](server/integrations-index.md) ·
   [mock factory](server/integrations-mock.md)
@@ -68,7 +68,7 @@ a fixed rulebook (the release policy) → shows GO, NO-GO or HOLD on a dashboard
   [text helpers](server/util-text.md)
 - Tests: [one page per test file](test/)
 
-### Web dashboard (the face) — `web/`
+### Web dashboard (the face) — `failure-triage-dashboard/web/`
 - [App](web/App.md) · [API client](web/api.md) · [startup](web/main.md) ·
   [page shell](web/index-html.md) · [styles](web/styles.md) ·
   [build config](web/vite-config.md)
@@ -83,7 +83,7 @@ a fixed rulebook (the release policy) → shows GO, NO-GO or HOLD on a dashboard
   [Failure drawer](web/FailureDrawer.md) ·
   [Audit footer](web/AuditFooter.md)
 
-### Demo test automation framework — `demo/`
+### Demo test automation framework — `applications/demo-shop/`
 - [Demo runner](demo/run-live-demo.md) ·
   [Playwright config](demo/playwright-config.md)
 - Application under test — `application/`: [Shop app](demo/application-server.md)

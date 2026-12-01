@@ -1,4 +1,4 @@
-# File: `demo/run-live-demo.mjs`
+# File: `applications/demo-shop/run-live-demo.mjs`
 
 **What it is:** The one-command demo conductor. `npm run demo:live` runs this
 script, which:

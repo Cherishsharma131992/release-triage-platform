@@ -1,4 +1,4 @@
-# File: `server/src/pipeline/fingerprint.ts`
+# File: `failure-triage-dashboard/server/src/pipeline/fingerprint.ts`
 
 **What it is:** Turns an error message + stack trace into a stable
 **fingerprint**: it strips run-specific noise (timestamps, ports, IDs,

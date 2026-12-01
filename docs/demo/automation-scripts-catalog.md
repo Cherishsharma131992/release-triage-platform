@@ -1,4 +1,4 @@
-# File: `demo/automation-scripts/catalog.spec.ts`
+# File: `applications/demo-shop/automation-scripts/catalog.spec.ts`
 
 **What it is:** Catalog tests including the search test that hits the
 injected case-sensitivity bug (DEMO-T4 → APPLICATION_DEFECT, matched to

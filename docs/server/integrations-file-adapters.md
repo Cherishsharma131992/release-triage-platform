@@ -1,10 +1,10 @@
-# Files: `server/src/integrations/zephyr/fileZephyr.ts`, `server/src/integrations/jira/fileJira.ts`, `server/src/integrations/shared/jsonFile.ts`
+# Files: `test-case-management/zephyr/fileZephyr.ts`, `project-management/jira/fileJira.ts`, `failure-triage-dashboard/contracts/jsonFile.ts`
 
 **What it is:** Two simple adapters that read **JSON export files** instead
 of real systems:
 
-- `FileTestCaseAdapter` (`zephyr/fileZephyr.ts`) — test cases from `demo/integrations/zephyr/zephyr-testcases.json`
-- `FileDefectAdapter` (`jira/fileJira.ts`) — Jira-style issues from `demo/integrations/jira/jira-issues.json`
+- `FileTestCaseAdapter` (`zephyr/fileZephyr.ts`) — test cases from `applications/demo-shop/test-cases/test-cases.json`
+- `FileDefectAdapter` (`jira/fileJira.ts`) — Jira-style issues from `project-management/jira/data/jira-issues.json`
 
 Both share the JSON helpers in `shared/jsonFile.ts` and re-read the file on every call, so editing the JSON is instantly
 reflected.
