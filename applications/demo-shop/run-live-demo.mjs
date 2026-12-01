@@ -63,6 +63,27 @@ async function waitFor(url, timeoutMs = 20_000) {
   throw new Error(`${url} did not come up within ${timeoutMs}ms`);
 }
 
+/** Polls the platform until the run has an assessment (Playwright MCP re-runs included). */
+async function waitForAssessment(platformUrl, executionId, timeoutMs = Number(env.ASSESSMENT_TIMEOUT_MS ?? 15 * 60_000)) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    try {
+      const item = (await (await fetch(`${platformUrl}/api/assessments`)).json()).find((a) => a.executionId === executionId);
+      if (item) return await (await fetch(`${platformUrl}/api/assessments/${item.id}`)).json();
+    } catch {}
+    await new Promise((r) => setTimeout(r, 5_000));
+  }
+  return null;
+}
+
+function openBrowser(url) {
+  const [cmd, args] =
+    process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  const child = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsVerbatimArguments: process.platform === 'win32' });
+  child.on('error', () => log(`Open ${url} in your browser.`));
+  child.unref();
+}
+
 function shutdown(code = 0) {
   for (const c of children) if (c.exitCode === null) c.kill('SIGTERM');
   process.exit(code);
@@ -120,7 +141,19 @@ try {
       },
     });
   }
-  log(`Dashboard: http://localhost:${port}  ·  Demo shop: ${shopUrl}  ·  Ctrl+C to stop. Re-run the demo to add another execution.`);
+  log(`Waiting for the dashboard to triage ${runId} (failures are re-run through Playwright MCP; this takes a few minutes)...`);
+  const assessment = await waitForAssessment(platformUrl, runId);
+  if (assessment) {
+    const executed = assessment.failures.filter((f) => f.validation.attempts.length > 0);
+    const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
+    const id = (f) => f.testCaseKey ?? f.testName;
+    log(`Assessed ${runId}: ${assessment.decision.decision}. ${assessment.failures.length} failures, ${executed.length} re-run in Playwright MCP ` +
+      `(passed: ${passed.map(id).join(', ') || 'none'}; still failing: ${executed.filter((f) => !passed.includes(f)).map(id).join(', ') || 'none'}).`);
+  } else {
+    log(`${runId} is not assessed yet; the dashboard will show it once triage finishes.`);
+  }
+  if (!/^(0|false|no)$/i.test(env.OPEN_DASHBOARD ?? '')) openBrowser(platformUrl);
+  log(`Dashboard: ${platformUrl}  ·  Demo shop: ${shopUrl}  ·  Ctrl+C to stop. Re-run the demo to add another execution.`);
 } catch (err) {
   console.error(`[demo] ${err.message}`);
   shutdown(1);
