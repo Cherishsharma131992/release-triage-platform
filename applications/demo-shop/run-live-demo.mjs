@@ -79,7 +79,7 @@ try {
     log(`Demo shop already running on ${shopUrl} — reusing it.`);
   } else {
     log(`Starting demo shop on ${shopUrl} with injected bugs: ${bugs || 'none'}`);
-    start(process.execPath, [path.join(demoDir, 'application', 'server.mjs')], { env: { ...env, SHOP_PORT: String(shopPort), BUGS: bugs } });
+    start(process.execPath, [path.join(demoDir, 'app', 'server.mjs')], { env: { ...env, SHOP_PORT: String(shopPort), BUGS: bugs } });
     await waitFor(`${shopUrl}/health`);
   }
 
