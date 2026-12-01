@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
 const env = process.env;
-const headed = env.HEADED === '1' || env.HEADED === 'true';
+// Headed by default so the run is visible; HEADED=0 runs headless (CI).
+const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
 
 export default defineConfig({
   testDir: './automation-scripts',
