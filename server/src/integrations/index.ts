@@ -39,7 +39,7 @@ export function createAdapters(env: NodeJS.ProcessEnv, artifacts: ArtifactSink, 
   const s = adapterSelection(env);
   const mock = createMockAdapters(artifacts, mockUnavailable);
   return {
-    results: s.results === 'live' ? new AllureResultsDirAdapter(requireEnv(env, 'ALLURE_RESULTS_DIR'), artifacts) : mock.results,
+    results: s.results === 'live' ? new AllureResultsDirAdapter(requireEnv(env, 'ALLURE_RESULTS_DIR'), artifacts, Number(env.ALLURE_SETTLE_MS ?? 60_000)) : mock.results,
     testCases:
       s.testCases === 'live'
         ? new ZephyrScaleAdapter(zephyrConfigFromEnv(env))

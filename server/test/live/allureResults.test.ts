@@ -70,6 +70,18 @@ describe('AllureResultsDirAdapter', () => {
     await expect(a.getExecution('nope')).rejects.toThrow(/not found/);
   });
 
+  it('skips a run that is still writing results until executor.json appears or it settles', async () => {
+    const dir = path.join(root, 'run-101');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, '0-result.json'), JSON.stringify(result('d1', 'SHOP-T101', 'passed', 9000)));
+    const ids = async (settleMs?: number) => (await new AllureResultsDirAdapter(root, new Store(':memory:'), settleMs).listExecutions()).map((e) => e.executionId);
+    expect(await ids()).toEqual(['run-099', 'run-100']);
+    expect(await ids(0)).toEqual(['run-099', 'run-100', 'run-101']);
+    fs.writeFileSync(path.join(dir, 'executor.json'), '{}');
+    expect(await ids()).toEqual(['run-099', 'run-100', 'run-101']);
+    fs.rmSync(dir, { recursive: true });
+  });
+
   it('runs the full pipeline on real Allure output and serves binary evidence', async () => {
     const ctx = bootstrap({ dbPath: ':memory:', policyPath: POLICY_PATH, env: { RESULTS_ADAPTER: 'live', ALLURE_RESULTS_DIR: root }, ai: new HeuristicProvider() });
     await assessPendingExecutions(ctx.adapters.results, ctx.store, ctx.service, () => {});
