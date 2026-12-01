@@ -52,12 +52,25 @@ const collectStepAttachments = (steps: AllureStep[] = []): AllureResult['attachm
  * Reads Allure 2 `allure-results` directories produced by CI.
  * ALLURE_RESULTS_DIR holds one sub-directory per execution (or is itself a single execution).
  * Release/environment come from environment.properties (RELEASE / ENVIRONMENT), build from executor.json.
+ * A run is listed only once complete: it has executor.json (written when the run finishes) or no file
+ * changed for `settleMs`, so a watcher never assesses a suite that is still writing results.
  */
 export class AllureResultsDirAdapter implements AutomationResultsAdapter {
   readonly name = 'Automation Framework (Allure)';
   readonly adapter = 'allure-results-dir';
 
-  constructor(private readonly root: string, private readonly artifacts: ArtifactSink) {}
+  constructor(
+    private readonly root: string,
+    private readonly artifacts: ArtifactSink,
+    private readonly settleMs = 60_000,
+  ) {}
+
+  private isComplete(dir: string): boolean {
+    const files = fs.readdirSync(dir);
+    if (files.includes('executor.json')) return true;
+    const newest = Math.max(...files.map((f) => fs.statSync(path.join(dir, f)).mtimeMs));
+    return Date.now() - newest >= this.settleMs;
+  }
 
   async healthCheck(): Promise<HealthCheckResult> {
     if (!fs.existsSync(this.root)) return { ok: false, message: `ALLURE_RESULTS_DIR ${this.root} does not exist` };
@@ -76,6 +89,7 @@ export class AllureResultsDirAdapter implements AutomationResultsAdapter {
 
   async listExecutions(): Promise<ExecutionSummary[]> {
     return this.executionDirs()
+      .filter((dir) => this.isComplete(dir))
       .map((dir) => this.summarize(dir, this.readResults(dir)))
       .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
   }
