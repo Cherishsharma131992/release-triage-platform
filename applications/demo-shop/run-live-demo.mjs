@@ -1,0 +1,127 @@
+// Live end-to-end demo: demo shop with injected bugs -> real Playwright run with Allure output ->
+// platform (live Allure + live Playwright MCP re-validation, Zephyr/Jira from JSON exports) -> dashboard.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const demoDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(demoDir, '..', '..');
+const platformEntry = path.join(root, 'failure-triage-dashboard', 'server', 'dist', 'failure-triage-dashboard', 'server', 'src', 'index.js');
+const live = path.join(demoDir, '.live');
+// Settings from the repo-root .env (e.g. live Jira); variables already set in the shell win.
+const envFile = process.env.ENV_FILE ?? path.join(root, '.env');
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+const env = process.env;
+const shopPort = Number(env.SHOP_PORT ?? 4100);
+const shopUrl = `http://127.0.0.1:${shopPort}`;
+const port = Number(env.PORT ?? 4000);
+const bugs = env.BUGS ?? 'vat,search';
+const release = env.DEMO_RELEASE ?? '1.0.0';
+const headed = env.HEADED === '1' || env.HEADED === 'true';
+const runId = `demo-run-${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
+const resultsRoot = path.join(demoDir, 'allure-reports', 'live');
+const children = [];
+
+/** Chromium installed by `npx playwright install chromium`, reused for the Playwright MCP re-runs. */
+function bundledChromium() {
+  try {
+    const exe = createRequire(path.join(demoDir, 'package.json'))('@playwright/test').chromium.executablePath();
+    if (fs.existsSync(exe)) return exe;
+  } catch {}
+  console.warn('[demo] No Chromium from `npx playwright install chromium` found; Playwright MCP will look for Google Chrome.');
+  return '';
+}
+
+const log = (msg) => console.log(`\n[demo] ${msg}`);
+
+function start(cmd, args, opts) {
+  const child = spawn(cmd, args, { stdio: 'inherit', ...opts });
+  children.push(child);
+  return child;
+}
+
+const exited = (child) => new Promise((resolve) => child.on('exit', (code) => resolve(code)));
+
+async function isUp(url) {
+  try {
+    return (await fetch(url)).ok;
+  } catch {
+    return false;
+  }
+}
+
+async function waitFor(url, timeoutMs = 20_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`${url} did not come up within ${timeoutMs}ms`);
+}
+
+function shutdown(code = 0) {
+  for (const c of children) if (c.exitCode === null) c.kill('SIGTERM');
+  process.exit(code);
+}
+process.on('SIGINT', () => shutdown(0));
+process.on('SIGTERM', () => shutdown(0));
+
+try {
+  if (!fs.existsSync(platformEntry)) throw new Error('Run `npm run build` first (or use `npm run demo:live`).');
+  fs.mkdirSync(resultsRoot, { recursive: true });
+
+  // Reuse an already-running shop/platform instead of crashing on EADDRINUSE.
+  if (await isUp(`${shopUrl}/health`)) {
+    log(`Demo shop already running on ${shopUrl} — reusing it.`);
+  } else {
+    log(`Starting demo shop on ${shopUrl} with injected bugs: ${bugs || 'none'}`);
+    start(process.execPath, [path.join(demoDir, 'application', 'server.mjs')], { env: { ...env, SHOP_PORT: String(shopPort), BUGS: bugs } });
+    await waitFor(`${shopUrl}/health`);
+  }
+
+  const runDir = path.join(resultsRoot, runId);
+  log(`Running the Playwright suite${headed ? ' (headed, slowed down)' : ''} -> Allure results in ${path.relative(root, runDir)}`);
+  // Windows needs a shell to run npx.cmd (Node refuses to spawn .cmd files directly).
+  const suite = start(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test'], {
+    cwd: demoDir,
+    shell: process.platform === 'win32',
+    env: { ...env, SHOP_URL: shopUrl, ALLURE_RUN_DIR: runDir, DEMO_BUILD: runId, DEMO_RELEASE: release },
+  });
+  const code = await exited(suite);
+  fs.writeFileSync(path.join(runDir, 'executor.json'), JSON.stringify({ name: 'Local demo (Playwright)', type: 'local', buildName: runId }, null, 2));
+  log(`Playwright finished with exit code ${code} (failures are expected: the shop has injected bugs).`);
+
+  const browserPath = env.PLAYWRIGHT_MCP_EXECUTABLE_PATH || env.DEMO_CHROME_PATH || bundledChromium();
+  const platformUrl = `http://localhost:${port}`;
+  if (await isUp(`${platformUrl}/api/health`)) {
+    log(`Platform already running on ${platformUrl} — its watcher will assess ${runId} automatically.`);
+  } else {
+    log(`Starting the platform on ${platformUrl} (live Allure + Playwright MCP; test cases: ${env.TCM_ADAPTER ?? 'file'}, defects: ${env.DEFECTS_ADAPTER ?? 'file'})`);
+    start(process.execPath, [platformEntry], {
+      cwd: root,
+      env: {
+        ...env,
+        PORT: String(port),
+        DB_PATH: path.join(live, 'triage.db'),
+        RESULTS_ADAPTER: 'live',
+        ALLURE_RESULTS_DIR: resultsRoot,
+        TCM_ADAPTER: env.TCM_ADAPTER ?? 'file',
+        ZEPHYR_TESTCASES_FILE: path.join(demoDir, 'test-cases', 'test-cases.json'),
+        DEFECTS_ADAPTER: env.DEFECTS_ADAPTER ?? 'file',
+        JIRA_ISSUES_FILE: path.join(root, 'project-management', 'jira', 'data', 'jira-issues.json'),
+        REVALIDATION_ADAPTER: 'live',
+        PLAYWRIGHT_BASE_URL: shopUrl,
+        PLAYWRIGHT_MCP_EXECUTABLE_PATH: browserPath,
+        ...(headed ? { PLAYWRIGHT_MCP_HEADLESS: 'false', PLAYWRIGHT_MCP_STEP_DELAY_MS: env.PLAYWRIGHT_MCP_STEP_DELAY_MS ?? '600' } : {}),
+      },
+    });
+  }
+  log(`Dashboard: http://localhost:${port}  ·  Demo shop: ${shopUrl}  ·  Ctrl+C to stop. Re-run the demo to add another execution.`);
+} catch (err) {
+  console.error(`[demo] ${err.message}`);
+  shutdown(1);
+}
