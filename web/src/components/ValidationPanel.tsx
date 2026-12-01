@@ -1,22 +1,49 @@
-import type { Assessment } from '../api';
-import { Kpi } from './HealthPanel';
+import type { ReactNode } from 'react';
+import type { Assessment, FailureRecord } from '../api';
+
+const id = (f: FailureRecord) => f.testCaseKey ?? f.testName;
+
+function Ids({ items, tone }: { items: FailureRecord[]; tone?: string }) {
+  if (!items.length) return <span className="muted">None</span>;
+  return (
+    <span className="pills">
+      {items.map((f) => (
+        <span key={f.id} className={`pill ${tone ?? ''}`} title={f.testName}>
+          {id(f)}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export function ValidationPanel({ a }: { a: Assessment }) {
-  const v = a.validationSummary;
+  const executed = a.failures.filter((f) => f.validation.attempts.length > 0);
+  const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
+  const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED');
+  const rows: Array<[string, ReactNode]> = [
+    ['Total failures in Allure report', <b>{a.failures.length}</b>],
+    ['Total failures executed in Playwright MCP', <b>{executed.length}</b>],
+    ['Test case IDs of executed scenarios', <Ids items={executed} />],
+    ['Test cases passed in manual execution from Playwright MCP', <><b>{passed.length}</b> <Ids items={passed} tone="ok" /></>],
+    ['Test cases still failing and need human validation', <><b>{stillFailing.length}</b> <Ids items={stillFailing} tone="bad" /></>],
+  ];
   return (
     <section className="card">
       <h3>Playwright MCP validation</h3>
-      <div className="kpis">
-        <Kpi label="Selected for re-run" value={v.selected} />
-        <Kpi label="Reproduced" value={v.reproduced} tone={v.reproduced ? 'bad' : undefined} />
-        <Kpi label="Intermittent" value={v.intermittent} tone={v.intermittent ? 'warn' : undefined} />
-        <Kpi label="Not reproduced" value={v.notReproduced} tone="good" />
-        <Kpi label="Inconclusive" value={v.inconclusive + v.differentFailure} tone={v.inconclusive + v.differentFailure ? 'warn' : undefined} />
-      </div>
+      <table className="mcp-summary">
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label}>
+              <th>{label} :</th>
+              <td>{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="muted small">
-        {v.totalAttempts} re-executions: {v.passedAttempts} passed · {v.failedAttempts} failed · {v.erroredAttempts} errored · {v.notEligible} failure(s) not eligible
+        {a.failures.length - executed.length} failure(s) not re-executed (not approved for Playwright revalidation or already tracked in Jira).
+        A passing re-run is never treated as proof that the original failure was false.
       </p>
-      <p className="muted small">A passing re-run is never treated as proof that the original failure was false.</p>
     </section>
   );
 }
