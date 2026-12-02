@@ -10,6 +10,7 @@ async function main() {
     policyPath: config.policyPath,
     mockUnavailable: config.mockUnavailable,
     seedDemoData: config.seedDemoData,
+    uploadsDir: config.uploadsDir,
   });
   const app = createApp({ ...ctx, webDist: config.webDist });
   app.listen(config.port, () => {

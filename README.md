@@ -137,12 +137,23 @@ failure-triage-dashboard/
 |---|---|---|
 | `PORT` | `4000` | HTTP port |
 | `DB_PATH` | `failure-triage-dashboard/server/data/triage.db` | SQLite file |
+| `UPLOADS_DIR` | `uploads/` next to `DB_PATH` | Allure results uploaded through the dashboard |
 | `POLICY_PATH` | `failure-triage-dashboard/server/config/release-policy.yaml` | Release policy |
 | `ADAPTER_MODE` | `mock` | `mock` or `live`; per-integration overrides below |
 | `SEED_DEMO_DATA` | `true` with mock results | Seed demo history/waivers |
 | `MOCK_UNAVAILABLE` | – | Simulate outages, e.g. `jira,playwright` |
 | `POLL_INTERVAL_MS` | `60000` | How often to look for completed executions |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` | – | Optional `openai` or `anthropic` provider; falls back to the built-in heuristic on error |
+
+## Uploading Allure results from the dashboard
+
+Use **Upload Allure results** in the dashboard header when a run did not come from a connected CI folder:
+
+1. Pick the `allure-results` folder written by the test run, or a .zip of it. Optionally set the release, environment and build; otherwise they come from the run's `environment.properties` and `executor.json`.
+2. The upload is validated. It needs `*-result.json` files with a name and a status, and a generated HTML report is rejected with a hint. The dialog shows the test counts and warnings, such as failures without a test case link, which cannot be re-run through Playwright MCP.
+3. The run is assessed like any CI run, and the dialog shows each step live: test cases → history and Jira → classification and **Playwright MCP re-runs** → release policy → **GO / NO-GO / HOLD**. **View assessment** then opens it.
+
+Uploads work with any `RESULTS_ADAPTER` setting, mock or live, and are kept under `UPLOADS_DIR`. Re-runs through Playwright MCP need the same setup as CI runs: `REVALIDATION_ADAPTER=live`, `PLAYWRIGHT_BASE_URL` pointing at the application, and the failing tests' test cases in the TCM tool.
 
 ## API
 
@@ -152,6 +163,10 @@ failure-triage-dashboard/
 | GET | `/api/assessments` · `/api/assessments/latest` · `/api/assessments/:id` | Assessments |
 | POST | `/api/assessments` `{executionId}` | Run / re-run an assessment |
 | POST | `/api/webhooks/execution-completed` `{executionId}` | CI hook when a run completes |
+| POST | `/api/uploads` `{release?, environment?, build?}` | Start an Allure results upload → `{uploadId}` |
+| PUT | `/api/uploads/:uploadId/files/:name` | Send one result file, or a .zip of the allure-results folder (raw body, ≤ 50 MB each) |
+| POST | `/api/uploads/:uploadId/complete` | Validate the upload, publish it as an execution and start its assessment → `{executionId, validation}` (400 with hints when rejected) |
+| GET | `/api/executions/:executionId/progress` | Live assessment progress per step (results, test cases, Jira, triage + Playwright MCP, decision) |
 | GET / POST | `/api/waivers` | List / record business waivers |
 | GET | `/api/policy` | Active release policy |
 | GET | `/api/artifacts/:id` | Screenshots, logs, traces |

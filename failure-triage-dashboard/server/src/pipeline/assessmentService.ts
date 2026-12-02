@@ -2,6 +2,8 @@ import type { Adapters, AdapterBase } from '../../../contracts/adapters';
 import type { AIProvider, FailureAnalysisInput } from '../ai/provider';
 import type {
   Assessment,
+  AssessmentProgress,
+  AssessmentStep,
   CategoryCounts,
   DefectSummary,
   FailureRecord,
@@ -83,24 +85,54 @@ export class AssessmentService {
   assess(executionId: string): Promise<Assessment> {
     const inflight = this.running.get(executionId);
     if (inflight) return inflight;
-    const p = this.run(executionId).finally(() => this.running.delete(executionId));
+    const now = new Date().toISOString();
+    const progress: AssessmentProgress = {
+      executionId, state: 'RUNNING', step: null, details: {}, startedAt: now, updatedAt: now, assessmentId: null, decision: null, error: null,
+    };
+    this.progressById.set(executionId, progress);
+    if (this.progressById.size > 50) this.progressById.delete(this.progressById.keys().next().value!);
+    const report = (step: AssessmentStep, detail?: string) => {
+      progress.step = step;
+      if (detail !== undefined) progress.details[step] = detail;
+      progress.updatedAt = new Date().toISOString();
+    };
+    const p = this.run(executionId, report)
+      .then((a) => {
+        Object.assign(progress, { state: 'DONE', step: null, assessmentId: a.id, decision: a.decision.decision, updatedAt: new Date().toISOString() });
+        return a;
+      })
+      .catch((err) => {
+        Object.assign(progress, { state: 'FAILED', error: (err as Error).message, updatedAt: new Date().toISOString() });
+        throw err;
+      })
+      .finally(() => this.running.delete(executionId));
     this.running.set(executionId, p);
     return p;
   }
 
-  private async run(executionId: string): Promise<Assessment> {
+  /** Live progress of the latest assessment run of this execution in this process (null if none). */
+  progress(executionId: string): AssessmentProgress | null {
+    return this.progressById.get(executionId) ?? null;
+  }
+
+  private readonly progressById = new Map<string, AssessmentProgress>();
+
+  private async run(executionId: string, report: (step: AssessmentStep, detail?: string) => void): Promise<Assessment> {
     const { adapters, ai, store } = this.deps;
     const policy = this.deps.policy();
     const startedAt = new Date();
     const integrations = new IntegrationTracker();
+    report('RESULTS', 'Reading the automation results and checking integrations…');
     await Promise.all([adapters.results, adapters.testCases, adapters.defects, adapters.revalidation].map((a) => integrations.check(a)));
 
     // FR-01: collect failures and evidence.
     const execution = await adapters.results.getExecution(executionId);
     const failedResults = execution.results.filter((r) => r.status === 'failed' || r.status === 'broken');
     const keys = [...new Set(failedResults.map((r) => r.testCaseKey).filter((k): k is string => !!k))];
+    report('RESULTS', `${execution.results.length} test(s) read, ${failedResults.length} failed. Release ${execution.release}, ${execution.environment}.`);
 
     let testCases = new Map<string, TestCase>();
+    report('TEST_CASES', `Fetching ${keys.length} test case(s) from ${adapters.testCases.name}…`);
     if (integrations.isUp(adapters.testCases)) {
       try {
         testCases = new Map((await adapters.testCases.getTestCases(keys)).map((tc) => [tc.key, tc]));
@@ -108,6 +140,13 @@ export class AssessmentService {
         integrations.fail(adapters.testCases, err);
       }
     }
+    report(
+      'TEST_CASES',
+      integrations.isUp(adapters.testCases)
+        ? `${testCases.size} of ${keys.length} linked test case(s) found in ${adapters.testCases.name}.`
+        : `${adapters.testCases.name} unavailable; failures cannot be re-run through Playwright MCP.`,
+    );
+    report('DEFECTS', `Matching failure history and ${adapters.defects.name} defects…`);
 
     // FR-02: historical identification.
     const prepared = failedResults.map((r) => {
@@ -135,9 +174,20 @@ export class AssessmentService {
       }
     }
 
+    report(
+      'DEFECTS',
+      jiraUp()
+        ? `${prepared.filter((p) => p.history.seenBefore).length} failure(s) seen in earlier runs; ${candidates.length} open defect(s) in ${adapters.defects.name} to match against.`
+        : `${adapters.defects.name} unavailable; failures are matched against history only.`,
+    );
+
     const failures: FailureRecord[] = [];
-    for (const p of prepared) {
+    let rerun = 0;
+    report('TRIAGE', prepared.length ? `Classifying ${prepared.length} failure(s)…` : 'No failures to triage.');
+    for (const [index, p] of prepared.entries()) {
       const r = p.result;
+      const which = `${r.testCaseKey ?? r.name} (failure ${index + 1} of ${prepared.length})`;
+      report('TRIAGE', `Classifying ${which}…`);
       const linked = p.history.linkedJiraKeys.map((k) => historicalIssues.get(k)).filter((i): i is JiraIssue => !!i);
       const openLinked = linked.filter((i) => i.statusCategory !== 'Done');
       const sevRank = ['Blocker', 'Critical', 'Major', 'Minor', 'Trivial'];
@@ -200,11 +250,17 @@ export class AssessmentService {
       } else if (!integrations.isUp(adapters.revalidation)) {
         validation = { eligible: true, status: 'INCONCLUSIVE' as const, attempts: [], summary: 'Playwright MCP unavailable; re-execution pending.' };
       } else {
+        rerun++;
         validation = await revalidate(
           adapters.revalidation,
           { executionId, testCase: p.testCase, errorMessage: r.errorMessage, stackTrace: r.stackTrace, originalSignature: p.fingerprint.signature },
-          { attempts: policy.validation.attempts, similarityThreshold: policy.validation.reproductionSimilarityThreshold },
+          {
+            attempts: policy.validation.attempts,
+            similarityThreshold: policy.validation.reproductionSimilarityThreshold,
+            onAttempt: (attempt, total) => report('TRIAGE', `Re-running ${which} through Playwright MCP: attempt ${attempt} of ${total}…`),
+          },
         );
+        report('TRIAGE', `${which}: Playwright MCP re-run — ${validation.summary}`);
         const errored = validation.attempts.find((a) => a.status === 'error');
         if (errored) integrations.fail(adapters.revalidation, new Error(`Re-execution error for ${p.testCase.key}: ${errored.errorMessage}`), true);
       }
@@ -240,6 +296,13 @@ export class AssessmentService {
       });
     }
 
+    const reproduced = failures.filter((f) => f.validation.status === 'REPRODUCED' || f.validation.status === 'INTERMITTENT').length;
+    report(
+      'TRIAGE',
+      `${failures.length} failure(s) triaged; ${rerun} re-run through Playwright MCP` +
+        (rerun ? ` (${reproduced} reproduced, ${failures.filter((f) => f.validation.status === 'NOT_REPRODUCED').length} not reproduced).` : '.'),
+    );
+    report('DECISION', `Applying ${policy.policy.name} v${policy.policy.version}…`);
     const health = computeHealth(execution.results);
     const integrationList = integrations.list();
     // FR-07: deterministic decision.
@@ -274,6 +337,12 @@ export class AssessmentService {
       },
     };
     store.saveAssessment(assessment);
+    const failedRules = evaluation.decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId);
+    report(
+      'DECISION',
+      `${evaluation.decision.decision.replace('_', '-')} — risk ${evaluation.decision.riskScore}/100; ` +
+        (failedRules.length ? `failed rules: ${failedRules.join(', ')}.` : 'all release criteria passed.'),
+    );
     store.replaceHistoryForExecution(
       executionId,
       failures.map<HistoryRecord>((f) => ({

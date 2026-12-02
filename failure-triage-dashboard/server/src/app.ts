@@ -6,6 +6,7 @@ import type { Adapters } from '../../contracts/adapters';
 import type { AssessmentService } from './pipeline/assessmentService';
 import type { ReleasePolicy } from './policy/policy';
 import type { Store } from './store/store';
+import { UPLOAD_LIMITS, UploadError, type UploadService } from './uploads/uploadService';
 import { newId } from './util/ids';
 
 export interface AppDeps {
@@ -13,6 +14,7 @@ export interface AppDeps {
   adapters: Adapters;
   service: AssessmentService;
   policy: () => ReleasePolicy;
+  uploads: UploadService;
   webDist?: string;
 }
 
@@ -27,12 +29,59 @@ const WaiverInput = z.object({
 
 const ExecutionInput = z.object({ executionId: z.string().min(1) });
 
+const UploadInput = z.object({
+  release: z.string().max(80).optional(),
+  environment: z.string().max(80).optional(),
+  build: z.string().max(120).optional(),
+});
+
 type Handler = (req: Request, res: Response) => Promise<unknown> | unknown;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
-export function createApp({ store, adapters, service, policy, webDist }: AppDeps): express.Express {
+export function createApp({ store, adapters, service, policy, uploads, webDist }: AppDeps): express.Express {
   const app = express();
+
+  // Upload of Allure results from the dashboard: create → PUT each file (or a .zip) → complete.
+  // Registered before express.json so result files (JSON) arrive as raw bytes.
+  app.put(
+    '/api/uploads/:uploadId/files/:name',
+    express.raw({ type: () => true, limit: UPLOAD_LIMITS.fileBytes }),
+    (req, res) => {
+      uploads.addFile(req.params.uploadId, req.params.name, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+      res.status(204).end();
+    },
+  );
+
   app.use(express.json({ limit: '1mb' }));
+
+  app.post('/api/uploads', (req, res) => {
+    const uploadId = uploads.create(UploadInput.parse(req.body ?? {}));
+    res.status(201).json({ uploadId, limits: UPLOAD_LIMITS });
+  });
+
+  app.delete('/api/uploads/:uploadId', (req, res) => {
+    uploads.discard(req.params.uploadId);
+    res.status(204).end();
+  });
+
+  /** Validates the uploaded results, publishes them as an execution and starts its assessment (Playwright MCP included). */
+  app.post('/api/uploads/:uploadId/complete', (req, res) => {
+    const { executionId, validation } = uploads.complete(req.params.uploadId);
+    service.assess(executionId).catch((err) => console.error(`[upload] assessment of ${executionId} failed: ${(err as Error).message}`));
+    res.status(202).json({ executionId, validation, progress: service.progress(executionId) });
+  });
+
+  app.get('/api/executions/:executionId/progress', (req, res) => {
+    const { executionId } = req.params;
+    const live = service.progress(executionId);
+    if (live) return res.json(live);
+    const done = store.listAssessments().find((a) => a.executionId === executionId);
+    if (!done) return res.status(404).json({ error: `No assessment for execution ${executionId}` });
+    res.json({
+      executionId, state: 'DONE', step: null, details: {}, startedAt: done.createdAt, updatedAt: done.createdAt,
+      assessmentId: done.id, decision: done.decision, error: null,
+    });
+  });
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
@@ -91,6 +140,10 @@ export function createApp({ store, adapters, service, policy, webDist }: AppDeps
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof z.ZodError) return res.status(400).json({ error: 'Validation failed', issues: err.issues });
+    if (err instanceof UploadError) return res.status(400).json({ error: err.message, details: err.details });
+    if ((err as { type?: string }).type === 'entity.too.large') {
+      return res.status(413).json({ error: `File too large (maximum ${UPLOAD_LIMITS.fileBytes / 1024 / 1024} MB per file).` });
+    }
     const message = (err as Error).message ?? 'Internal error';
     const status = /not found/i.test(message) ? 404 : 500;
     res.status(status).json({ error: message });

@@ -1,4 +1,10 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { AllureResultsDirAdapter } from '../../allure/allureResults';
 import { adapterSelection, createAdapters } from './integrations';
+import { UploadService } from './uploads/uploadService';
+import { WithUploadsResultsAdapter } from './uploads/withUploads';
 import type { Adapters } from '../../contracts/adapters';
 import { createAIProvider, type AIProvider } from './ai';
 import { AssessmentService } from './pipeline/assessmentService';
@@ -14,12 +20,25 @@ export interface BootstrapOptions {
   mockUnavailable?: string[];
   seedDemoData?: boolean;
   ai?: AIProvider;
+  /** Where Allure results uploaded through the dashboard are kept (default: `uploads/` next to the database). */
+  uploadsDir?: string;
+}
+
+function defaultUploadsDir(dbPath: string): string {
+  if (dbPath === ':memory:') return fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-uploads-'));
+  return path.join(path.dirname(path.resolve(dbPath)), 'uploads');
 }
 
 export function bootstrap(opts: BootstrapOptions) {
   const store = new Store(opts.dbPath);
   const env = opts.env ?? process.env;
-  const adapters: Adapters = createAdapters(env, store, opts.mockUnavailable ?? []);
+  const configured: Adapters = createAdapters(env, store, opts.mockUnavailable ?? []);
+  // Uploaded runs are served next to the configured results source and assessed the same way.
+  const uploads = new UploadService(opts.uploadsDir ?? defaultUploadsDir(opts.dbPath));
+  const adapters: Adapters = {
+    ...configured,
+    results: new WithUploadsResultsAdapter(configured.results, new AllureResultsDirAdapter(uploads.root, store)),
+  };
   const selection = adapterSelection(env);
   if (opts.seedDemoData ?? selection.results === 'mock') seedDemoData(store);
   // Re-read on every assessment so policy edits apply without a restart.
@@ -27,5 +46,5 @@ export function bootstrap(opts: BootstrapOptions) {
   policy();
   const ai = opts.ai ?? createAIProvider();
   const service = new AssessmentService({ adapters, ai, policy, store });
-  return { store, adapters, selection, policy, ai, service };
+  return { store, adapters, selection, policy, ai, service, uploads };
 }

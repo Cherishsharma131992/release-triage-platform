@@ -1,14 +1,42 @@
-import type { Assessment, AssessmentListItem, ExecutionSummary, Waiver } from '../../contracts/domain';
+import type { Assessment, AssessmentListItem, AssessmentProgress, ExecutionSummary, UploadValidation, Waiver } from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
+export { ASSESSMENT_STEPS } from '../../contracts/domain';
+
+/** API error with the server's optional hints (e.g. why an upload was rejected). */
+export class ApiError extends Error {
+  constructor(message: string, readonly details: string[] = []) {
+    super(message);
+  }
+}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? `HTTP ${res.status}`);
+    throw new ApiError(body.error ?? `HTTP ${res.status}`, Array.isArray(body.details) ? body.details : []);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
+
+const post = (url: string, body?: unknown) =>
+  fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** Upload flow: start → send each file (or a .zip) → complete (validates and starts the assessment). */
+export const uploads = {
+  start: (meta: { release?: string; environment?: string; build?: string }) =>
+    post('/api/uploads', meta).then((r) => json<{ uploadId: string; limits: { fileBytes: number; totalBytes: number; files: number } }>(r)),
+  sendFile: (uploadId: string, file: File) =>
+    fetch(`/api/uploads/${uploadId}/files/${encodeURIComponent(file.name)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+    }).then((r) => json<void>(r)),
+  complete: (uploadId: string) =>
+    post(`/api/uploads/${uploadId}/complete`).then((r) => json<{ executionId: string; validation: UploadValidation }>(r)),
+  discard: (uploadId: string) => fetch(`/api/uploads/${uploadId}`, { method: 'DELETE' }).catch(() => undefined),
+  progress: (executionId: string) => fetch(`/api/executions/${encodeURIComponent(executionId)}/progress`).then((r) => json<AssessmentProgress>(r)),
+};
 
 export const api = {
   listAssessments: () => fetch('/api/assessments').then((r) => json<AssessmentListItem[]>(r)),

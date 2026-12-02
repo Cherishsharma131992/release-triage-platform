@@ -6,6 +6,8 @@ import { round, textSimilarity } from '../util/text';
 export interface RevalidationOptions {
   attempts: number;
   similarityThreshold: number;
+  /** Called before each re-execution attempt (progress reporting). */
+  onAttempt?: (attempt: number, total: number) => void;
 }
 
 export interface RevalidationTarget {
@@ -47,6 +49,7 @@ export async function revalidate(
   const original = computeFingerprint(target.testCase.key, target.errorMessage, target.stackTrace);
   const attempts: ValidationAttempt[] = [];
   for (let i = 1; i <= opts.attempts; i++) {
+    opts.onAttempt?.(i, opts.attempts);
     const executedAt = new Date().toISOString();
     try {
       const run = await adapter.runTestCase({
