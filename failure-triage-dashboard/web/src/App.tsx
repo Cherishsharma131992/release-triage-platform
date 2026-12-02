@@ -62,7 +62,7 @@ export function App() {
           <span className="logo">◆</span>
           <div>
             <h1>Release Quality Intelligence</h1>
-            <p>AI-powered automation failure triage &amp; release decision</p>
+            <p>Automation failure triage &amp; release decision</p>
           </div>
         </div>
         <div className="controls">

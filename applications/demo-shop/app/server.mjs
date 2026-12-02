@@ -1,5 +1,5 @@
 // Demo storefront used to exercise the platform with real automation, Allure output and Playwright MCP re-runs.
-// Bugs are injected with BUGS=vat,search,payment-delay (comma separated). Recommendations load with a random delay (flaky tests).
+// Bugs are injected with BUGS=vat,search (comma separated). Recommendations load with a random delay (flaky tests).
 import http from 'node:http';
 
 const PORT = Number(process.env.SHOP_PORT ?? 4100);
@@ -64,15 +64,7 @@ function render(){
   document.getElementById('vat').textContent = fmt(vat);
   document.getElementById('total').textContent = fmt(sub + vat);
 }
-// BUGS=payment-delay: the payment provider confirms slowly, so "Order confirmed" appears only after 2.5s.
-const PAYMENT_DELAY_MS = ${BUGS.has('payment-delay') ? 2500 : 0};
-function place(){
-  const result = document.getElementById('result');
-  if (!cart().length) { result.textContent = 'Your cart is empty'; return; }
-  if (!PAYMENT_DELAY_MS) { result.textContent = 'Order confirmed'; return; }
-  result.textContent = 'Awaiting payment confirmation';
-  setTimeout(() => { result.textContent = 'Order confirmed'; }, PAYMENT_DELAY_MS);
-}
+function place(){ document.getElementById('result').textContent = cart().length ? 'Order confirmed' : 'Your cart is empty'; }
 render();
 </script>`);
 }

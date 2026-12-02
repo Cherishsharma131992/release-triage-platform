@@ -1,11 +1,11 @@
-# AI-Powered Automation Failure Triage & Release Decision Platform
+# Automation Failure Triage & Release Decision Platform
 
-Single-page platform that turns an automation run into an evidence-backed **GO / NO-GO / HOLD** release recommendation for executives, without QA having to analyse each failure by hand.
+Single-page platform that turns an automation run into an evidence-backed **GO / NO-GO / HOLD** release recommendation for executives, without QA having to analyse each failure by hand. Failures are classified by a built-in, rule-based engine by default; an LLM (OpenAI or Anthropic) can optionally be plugged in.
 
 ```
 Allure results ─► collect + fingerprint ─► history match ─► Jira Cloud correlation
      │                                                          │
-Zephyr test cases ─────────────────────────────► AI classification (explainable)
+Zephyr test cases ─────────────────────────────► Failure classification (explainable)
                                                                 │
                               Playwright MCP re-validation (approved tests, N attempts)
                                                                 │
@@ -65,7 +65,7 @@ Three 10-test suites under `applications/demo-shop/automation-scripts/suites/`. 
 ```bash
 npm run demo:go       # suites/go     shop BUGS=(none)          -> GO
 npm run demo:no-go    # suites/no-go  shop BUGS=vat             -> NO-GO
-npm run demo:hold     # suites/hold   shop BUGS=payment-delay   -> HOLD
+npm run demo:hold     # suites/hold   shop BUGS=search          -> HOLD
 # Playwright only (shop must already run): npm run e2e:go -w @rtp/demo-shop
 ```
 
@@ -73,9 +73,15 @@ npm run demo:hold     # suites/hold   shop BUGS=payment-delay   -> HOLD
 |---|---|---|---|
 | `go` release smoke | DEMO-T15–T24 | 10/10 pass | Every rule passes, risk 0 |
 | `no-go` checkout regression | DEMO-T25–T34 | 8/10 pass | DEMO-T31/T32 German VAT wrong (real `vat` bug), business-critical, reproduced by MCP → REL-001 (80%), REL-003, REL-004, REL-005 (risk 95) |
-| `hold` payment readiness | DEMO-T35–T44 | 9/10 pass | DEMO-T43 misses its 1s confirmation SLA (`payment-delay`); the MCP re-run follows the test case steps, waits for the text, and passes → probable defect not reproduced → INCONCLUSIVE → REL-007, REL-009 (HOLD). Pass rate stays at 90%, so no NO-GO rule fires |
+| `hold` payment readiness | DEMO-T35–T42, T44, T45 | 9/10 pass | DEMO-T45 (search ignores letter case, not business-critical) fails on the real `search` bug, which is tracked by an open Jira defect with no business waiver → REL-006 (HOLD). Jira-tracked failures are not re-run through Playwright MCP. Pass rate stays at 90% and no business-critical test fails, so no NO-GO rule fires |
 
-Notes: the pass-rate threshold is 90%, so the HOLD suite must not get a second failure. With live Jira (`DEFECTS_ADAPTER=live`), an open Jira issue that matches the DEMO-T43 failure would reclassify it as an application defect and turn HOLD into NO-GO. When test cases come from TestRail, import the new cases first (`npm run testrail:import`).
+Notes:
+- The pass-rate threshold is 90%, so the HOLD suite must not get a second failure.
+- The HOLD needs an **open** Jira defect linked to DEMO-T45 with a non-blocking priority. Medium maps to severity Major; High maps to Critical and would give NO-GO.
+  - JSON export: DEMO-101 already links DEMO-T45.
+  - Live Jira: label an issue with the test's TestRail key (`C90`).
+- Recording a waiver for that defect, or resolving it, turns the result into GO.
+- When test cases come from TestRail, import new cases first (`npm run testrail:import`).
 
 ## Project structure
 
@@ -96,7 +102,7 @@ applications/
     playwright.config.ts  run-live-demo.mjs  run-demo.cmd
 failure-triage-dashboard/
   contracts/               Domain model + interfaces every integration implements (adapters, plugins)
-  server/                  API, triage pipeline, AI, policy, store; src/integrations/registry.ts lists plugins
+  server/                  API, triage pipeline, classification providers, policy, store; src/integrations/registry.ts lists plugins
   web/                     Dashboard (React + Vite)
   allure/                  Reads Allure results of any application
   playwright-mcp/          Re-runs failures through Playwright MCP
@@ -114,14 +120,14 @@ failure-triage-dashboard/
 | Domain model | `failure-triage-dashboard/contracts/domain.ts` |
 | Integration contracts / plugin registry | `failure-triage-dashboard/contracts`, `failure-triage-dashboard/server/src/integrations` |
 | Fingerprinting, history, Jira correlation, re-validation | `failure-triage-dashboard/server/src/pipeline` |
-| AI providers (built-in heuristic, OpenAI/Anthropic) | `failure-triage-dashboard/server/src/ai` |
+| Classification providers (built-in rules; optional OpenAI/Anthropic LLM) | `failure-triage-dashboard/server/src/ai` |
 | Release policy (YAML + engine) | `failure-triage-dashboard/server/config/release-policy.yaml`, `failure-triage-dashboard/server/src/policy` |
 | SQLite store (history, assessments, waivers, artifacts) | `failure-triage-dashboard/server/src/store` |
 | REST API | `failure-triage-dashboard/server/src/app.ts` |
 | Dashboard (React + Vite) | `failure-triage-dashboard/web/src` |
 
 ### Key principles
-- **The LLM never decides.** AI classifies and explains; the release decision comes only from the versioned YAML policy. Every assessment records the policy version and hash and the AI model/version.
+- **The classifier never decides.** The classification provider (built-in rules by default, optionally an LLM) classifies failures and explains them; the release decision comes only from the versioned YAML policy. Every assessment records the policy version and hash and the classification provider/version.
 - **Open defects are not auto-accepted.** A known open Jira defect blocks or holds the release until a business waiver (approver, role, justification, expiry) is recorded.
 - **A green re-run is not proof.** `NOT_REPRODUCED` only lowers confidence; the original failure stays visible, and functional failures on business-critical flows still need human confirmation.
 

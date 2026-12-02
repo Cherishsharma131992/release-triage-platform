@@ -1,4 +1,4 @@
-import { pct, pretty, type Assessment, type FailureRecord } from '../api';
+import { pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
@@ -27,7 +27,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen }: { a: Assessment; 
           <tr>
             <th>Test case</th>
             <th>Category</th>
-            <th>AI classification</th>
+            <th>{usesAI(a.audit.model) ? 'AI classification' : 'Classification'}</th>
             <th>Jira</th>
             <th>Re-validation</th>
             <th>Impact</th>

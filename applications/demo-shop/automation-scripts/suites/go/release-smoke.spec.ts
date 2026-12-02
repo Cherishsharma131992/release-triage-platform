@@ -1,4 +1,4 @@
-// GO suite: release smoke checks that stay clear of every injectable bug (vat, search, payment-delay),
+// GO suite: release smoke checks that stay clear of every injectable bug (vat, search),
 // so all 10 tests pass and every release-policy rule is met -> GO.
 import { expect, test } from '@playwright/test';
 import { zephyr } from '../../support/tcmLink';
