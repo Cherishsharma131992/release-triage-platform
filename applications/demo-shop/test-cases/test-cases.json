@@ -345,5 +345,925 @@
     "automationScript": "automation-scripts/cart.spec.ts",
     "playwrightRevalidationApproved": true,
     "labels": []
+  },
+  {
+    "key": "DEMO-T15",
+    "name": "Smoke: home page shows the shop tagline",
+    "objective": "Smoke: home page shows the shop tagline",
+    "component": "Catalog",
+    "priority": "Low",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /",
+        "expected": "Shows \"Office furniture for focused work.\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T16",
+    "name": "Smoke: navigation opens the product catalog",
+    "objective": "Smoke: navigation opens the product catalog",
+    "component": "Catalog",
+    "priority": "Normal",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click link \"Products\"",
+        "expected": "Shows \"4 result(s)\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T17",
+    "name": "Smoke: registered customer reaches the account page",
+    "objective": "Smoke: registered customer reaches the account page",
+    "component": "Authentication",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /login",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Enter \"qa@shop.test\" into \"Email\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Enter \"Passw0rd!\" into \"Password\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Click button \"Sign in\"",
+        "expected": "Shows \"Your orders will appear here.\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T18",
+    "name": "Smoke: sign in rejects an unknown account",
+    "objective": "Smoke: sign in rejects an unknown account",
+    "component": "Authentication",
+    "priority": "High",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /login",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Enter \"nobody@shop.test\" into \"Email\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Enter \"Whatever1!\" into \"Password\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Click button \"Sign in\"",
+        "expected": "Shows \"Invalid email or password\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T19",
+    "name": "Smoke: search with matching case finds both desks",
+    "objective": "Smoke: search with matching case finds both desks",
+    "component": "Search",
+    "priority": "Normal",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products?q=Desk",
+        "expected": "Shows \"2 result(s)\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T20",
+    "name": "Smoke: search without matches shows the empty state",
+    "objective": "Smoke: search without matches shows the empty state",
+    "component": "Search",
+    "priority": "Low",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products?q=Sofa",
+        "expected": "Shows \"No products found\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T21",
+    "name": "Smoke: add Office Chair to the cart",
+    "objective": "Smoke: add Office Chair to the cart",
+    "component": "Cart",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Office Chair to cart\"",
+        "expected": "Shows \"Added to cart\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T22",
+    "name": "Smoke: cart subtotal for Monitor Arm",
+    "objective": "Smoke: cart subtotal for Monitor Arm",
+    "component": "Cart",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Monitor Arm to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": "Shows \"€60.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T23",
+    "name": "Smoke: checkout applies no VAT for United States",
+    "objective": "Smoke: checkout applies no VAT for United States",
+    "component": "Checkout",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Office Chair to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"United States\" from \"Country\"",
+        "expected": "Shows \"€0.00\" and \"€150.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T24",
+    "name": "Smoke: placing an order is confirmed",
+    "objective": "Smoke: placing an order is confirmed",
+    "component": "Checkout",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Monitor Arm to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": ""
+      },
+      {
+        "index": 5,
+        "action": "Click button \"Place order\"",
+        "expected": "Shows \"Order confirmed\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/go/release-smoke.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-go"
+    ]
+  },
+  {
+    "key": "DEMO-T25",
+    "name": "Checkout regression: customer signs in before checkout",
+    "objective": "Checkout regression: customer signs in before checkout",
+    "component": "Authentication",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /login",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Enter \"qa@shop.test\" into \"Email\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Enter \"Passw0rd!\" into \"Password\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Click button \"Sign in\"",
+        "expected": "Shows \"Welcome back, QA\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T26",
+    "name": "Checkout regression: Standing Desk price is listed",
+    "objective": "Checkout regression: Standing Desk price is listed",
+    "component": "Catalog",
+    "priority": "High",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": "Shows \"€400.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T27",
+    "name": "Checkout regression: add Standing Desk to the cart",
+    "objective": "Checkout regression: add Standing Desk to the cart",
+    "component": "Cart",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Standing Desk to cart\"",
+        "expected": "Shows \"Added to cart\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T28",
+    "name": "Checkout regression: cart subtotal for two products",
+    "objective": "Checkout regression: cart subtotal for two products",
+    "component": "Cart",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Desk Lamp to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Click button \"Add Monitor Arm to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 5,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": "Shows \"€100.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T29",
+    "name": "Checkout regression: French VAT on Office Chair",
+    "objective": "Checkout regression: French VAT on Office Chair",
+    "component": "Checkout",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Office Chair to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": "Shows \"€30.00\" and \"€180.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T30",
+    "name": "Checkout regression: no VAT for United States orders",
+    "objective": "Checkout regression: no VAT for United States orders",
+    "component": "Checkout",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Desk Lamp to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"United States\" from \"Country\"",
+        "expected": "Shows \"€0.00\" and \"€40.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T31",
+    "name": "Checkout regression: German VAT on Office Chair",
+    "objective": "Checkout regression: German VAT on Office Chair",
+    "component": "Checkout",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Office Chair to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"Germany\" from \"Country\"",
+        "expected": "Shows \"€28.50\" and \"€178.50\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T32",
+    "name": "Checkout regression: German VAT on a multi-item cart",
+    "objective": "Checkout regression: German VAT on a multi-item cart",
+    "component": "Checkout",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Desk Lamp to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Click button \"Add Monitor Arm to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 5,
+        "action": "Select \"Germany\" from \"Country\"",
+        "expected": "Shows \"€19.00\" and \"€119.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T33",
+    "name": "Checkout regression: order confirmation after payment",
+    "objective": "Checkout regression: order confirmation after payment",
+    "component": "Checkout",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Office Chair to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": ""
+      },
+      {
+        "index": 5,
+        "action": "Click button \"Place order\"",
+        "expected": "Shows \"Order confirmed\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T34",
+    "name": "Checkout regression: empty cart cannot be ordered",
+    "objective": "Checkout regression: empty cart cannot be ordered",
+    "component": "Cart",
+    "priority": "Normal",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Place order\"",
+        "expected": "Shows \"Your cart is empty\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/no-go/checkout-regression.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-no-go"
+    ]
+  },
+  {
+    "key": "DEMO-T35",
+    "name": "Payment readiness: sign in with valid credentials",
+    "objective": "Payment readiness: sign in with valid credentials",
+    "component": "Authentication",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /login",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Enter \"qa@shop.test\" into \"Email\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Enter \"Passw0rd!\" into \"Password\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Click button \"Sign in\"",
+        "expected": "Shows \"Welcome back, QA\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T36",
+    "name": "Payment readiness: wrong password is rejected",
+    "objective": "Payment readiness: wrong password is rejected",
+    "component": "Authentication",
+    "priority": "High",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /login",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Enter \"qa@shop.test\" into \"Email\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Enter \"not-the-password\" into \"Password\"",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Click button \"Sign in\"",
+        "expected": "Shows \"Invalid email or password\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T37",
+    "name": "Payment readiness: catalog lists all four products",
+    "objective": "Payment readiness: catalog lists all four products",
+    "component": "Catalog",
+    "priority": "High",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": "Shows \"4 result(s)\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T38",
+    "name": "Payment readiness: Desk Lamp price is formatted",
+    "objective": "Payment readiness: Desk Lamp price is formatted",
+    "component": "Catalog",
+    "priority": "Normal",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": "Shows \"€40.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T39",
+    "name": "Payment readiness: add Monitor Arm to the cart",
+    "objective": "Payment readiness: add Monitor Arm to the cart",
+    "component": "Cart",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Monitor Arm to cart\"",
+        "expected": "Shows \"Added to cart\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T40",
+    "name": "Payment readiness: cart lists the added product",
+    "objective": "Payment readiness: cart lists the added product",
+    "component": "Cart",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Standing Desk to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": "Shows \"Standing Desk €400.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T41",
+    "name": "Payment readiness: French VAT on Standing Desk",
+    "objective": "Payment readiness: French VAT on Standing Desk",
+    "component": "Checkout",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Standing Desk to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": "Shows \"€80.00\" and \"€480.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T42",
+    "name": "Payment readiness: Standing Desk ships to United States without VAT",
+    "objective": "Payment readiness: Standing Desk ships to United States without VAT",
+    "component": "Checkout",
+    "priority": "High",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Standing Desk to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"United States\" from \"Country\"",
+        "expected": "Shows \"€0.00\" and \"€400.00\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T43",
+    "name": "Payment readiness: order is confirmed within the 1-second SLA",
+    "objective": "Payment readiness: order is confirmed within the 1-second SLA",
+    "component": "Checkout",
+    "priority": "Critical",
+    "businessCritical": true,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /products",
+        "expected": ""
+      },
+      {
+        "index": 2,
+        "action": "Click button \"Add Desk Lamp to cart\"",
+        "expected": ""
+      },
+      {
+        "index": 3,
+        "action": "Navigate to /cart",
+        "expected": ""
+      },
+      {
+        "index": 4,
+        "action": "Select \"France\" from \"Country\"",
+        "expected": ""
+      },
+      {
+        "index": 5,
+        "action": "Click button \"Place order\"",
+        "expected": "Shows \"Order confirmed\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
+  },
+  {
+    "key": "DEMO-T44",
+    "name": "Payment readiness: empty cart shows the empty state",
+    "objective": "Payment readiness: empty cart shows the empty state",
+    "component": "Cart",
+    "priority": "Low",
+    "businessCritical": false,
+    "steps": [
+      {
+        "index": 1,
+        "action": "Navigate to /cart",
+        "expected": "Shows \"Your cart is empty\""
+      }
+    ],
+    "automationScript": "automation-scripts/suites/hold/payment-readiness.spec.ts",
+    "playwrightRevalidationApproved": true,
+    "labels": [
+      "suite-hold"
+    ]
   }
 ]

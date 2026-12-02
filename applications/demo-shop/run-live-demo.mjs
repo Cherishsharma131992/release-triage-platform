@@ -17,11 +17,24 @@ const env = process.env;
 const shopPort = Number(env.SHOP_PORT ?? 4100);
 const shopUrl = `http://127.0.0.1:${shopPort}`;
 const port = Number(env.PORT ?? 4000);
-const bugs = env.BUGS ?? 'vat,search';
+// SUITE=go|no-go|hold runs one release-decision suite (automation-scripts/suites/<suite>) against the shop build
+// that produces that outcome; unset runs the regular regression specs.
+const SUITES = {
+  go: { bugs: '', expected: 'GO' },
+  'no-go': { bugs: 'vat', expected: 'NO_GO' },
+  hold: { bugs: 'payment-delay', expected: 'HOLD' },
+};
+const suiteArg = process.argv.find((a) => a.startsWith('--suite='))?.slice('--suite='.length);
+const suite = (suiteArg ?? env.SUITE)?.trim().toLowerCase() || null;
+if (suite && !SUITES[suite]) {
+  console.error(`[demo] Unknown SUITE "${suite}" (expected ${Object.keys(SUITES).join(', ')}).`);
+  process.exit(1);
+}
+const bugs = env.BUGS ?? (suite ? SUITES[suite].bugs : 'vat,search');
 const release = env.DEMO_RELEASE ?? '1.0.0';
 // Headed by default (suite and Playwright MCP re-runs); HEADED=0 runs headless (CI).
 const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
-const runId = `demo-run-${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
+const runId = `demo-run-${suite ? `${suite}-` : ''}${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
 const resultsRoot = path.join(demoDir, 'allure-reports', 'live');
 const children = [];
 
@@ -99,6 +112,13 @@ try {
   // Reuse an already-running shop/platform instead of crashing on EADDRINUSE.
   if (await isUp(`${shopUrl}/health`)) {
     log(`Demo shop already running on ${shopUrl} — reusing it.`);
+    const running = await fetch(`${shopUrl}/api/build`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const want = bugs.split(',').map((s) => s.trim()).filter(Boolean).sort().join(',');
+    const have = running ? [...running.bugs].sort().join(',') : null;
+    if (have !== want) {
+      console.warn(`[demo] WARNING: the running shop has bugs "${have ?? 'unknown'}" but this run expects "${want || 'none'}". ` +
+        `Stop it (port ${shopPort}) so the demo can start the right build, or the decision may differ.`);
+    }
   } else {
     log(`Starting demo shop on ${shopUrl} with injected bugs: ${bugs || 'none'}`);
     start(process.execPath, [path.join(demoDir, 'app', 'server.mjs')], { env: { ...env, SHOP_PORT: String(shopPort), BUGS: bugs } });
@@ -106,12 +126,13 @@ try {
   }
 
   const runDir = path.join(resultsRoot, runId);
-  log(`Running the Playwright suite${headed ? ' (headed, slowed down)' : ''} -> Allure results in ${path.relative(root, runDir)}`);
+  log(`Running ${suite ? `the "${suite}" release-decision suite (expected: ${SUITES[suite].expected})` : 'the Playwright suite'}` +
+    `${headed ? ' (headed, slowed down)' : ''} -> Allure results in ${path.relative(root, runDir)}`);
   // Windows needs a shell to run npx.cmd (Node refuses to spawn .cmd files directly).
   const suite = start(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test'], {
     cwd: demoDir,
     shell: process.platform === 'win32',
-    env: { ...env, SHOP_URL: shopUrl, ALLURE_RUN_DIR: runDir, DEMO_BUILD: runId, DEMO_RELEASE: release },
+    env: { ...env, SHOP_URL: shopUrl, ALLURE_RUN_DIR: runDir, DEMO_BUILD: runId, DEMO_RELEASE: release, ...(suite ? { SUITE: suite } : {}) },
   });
   const code = await exited(suite);
   fs.writeFileSync(path.join(runDir, 'executor.json'), JSON.stringify({ name: 'Local demo (Playwright)', type: 'local', buildName: runId }, null, 2));
@@ -151,6 +172,10 @@ try {
     const id = (f) => f.testCaseKey ?? f.testName;
     log(`Assessed ${runId}: ${assessment.decision.decision}. ${assessment.failures.length} failures, ${executed.length} re-run in Playwright MCP ` +
       `(passed: ${passed.map(id).join(', ') || 'none'}; still failing: ${executed.filter((f) => !passed.includes(f)).map(id).join(', ') || 'none'}).`);
+    if (suite && assessment.decision.decision !== SUITES[suite].expected) {
+      console.warn(`[demo] WARNING: the "${suite}" suite is designed to produce ${SUITES[suite].expected} but got ${assessment.decision.decision}. ` +
+        'Check the failed release criteria on the dashboard (e.g. a live Jira issue matched a failure, or the shop ran with other bugs).');
+    }
   } else {
     log(`${runId} is not assessed yet; the dashboard will show it once triage finishes.`);
   }

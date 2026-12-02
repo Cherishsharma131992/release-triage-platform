@@ -1,11 +1,18 @@
+import fs from 'fs';
+import path from 'path';
 import { defineConfig } from '@playwright/test';
 
 const env = process.env;
 // Headed by default so the run is visible; HEADED=0 runs headless (CI).
 const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
+// SUITE=go|no-go|hold runs one release-decision suite (automation-scripts/suites/<suite>); unset runs the regular regression specs.
+const suite = env.SUITE?.trim().toLowerCase() || null;
+const suiteDir = suite ? `./automation-scripts/suites/${suite}` : null;
+if (suiteDir && !fs.existsSync(path.join(__dirname, suiteDir))) throw new Error(`Unknown SUITE "${suite}" (expected go, no-go or hold).`);
 
 export default defineConfig({
-  testDir: './automation-scripts',
+  testDir: suiteDir ?? './automation-scripts',
+  testIgnore: suiteDir ? undefined : '**/suites/**',
   timeout: 15_000,
   retries: 0,
   workers: headed ? 1 : 4,

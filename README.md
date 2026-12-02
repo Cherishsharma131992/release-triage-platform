@@ -58,6 +58,25 @@ This command runs a real pipeline end to end. Unless `.env` selects live tools, 
 
 Chrome runs headed (visible) for both the suite and the Playwright MCP re-runs, slowed down so you can follow it (`SLOW_MO`, `PLAYWRIGHT_MCP_STEP_DELAY_MS`). Set `HEADED=0` for headless runs (CI); a dashboard started on its own (`npm start`) also re-runs headed unless `PLAYWRIGHT_MCP_HEADLESS=true`. Run it again to add another execution; history then marks repeats as recurring. Use `BUGS=` (empty) for a clean build.
 
+### Release-decision suites (GO / NO-GO / HOLD)
+
+Three 10-test suites under `applications/demo-shop/automation-scripts/suites/`. Each one produces a specific recommendation. The runner starts the shop with the bug set the suite needs; `BUGS=` overrides that. Each suite still produces its outcome when every bug is on.
+
+```bash
+npm run demo:go       # suites/go     shop BUGS=(none)          -> GO
+npm run demo:no-go    # suites/no-go  shop BUGS=vat             -> NO-GO
+npm run demo:hold     # suites/hold   shop BUGS=payment-delay   -> HOLD
+# Playwright only (shop must already run): npm run e2e:go -w @rtp/demo-shop
+```
+
+| Suite | Test cases | Result | Why the policy decides it |
+|---|---|---|---|
+| `go` release smoke | DEMO-T15–T24 | 10/10 pass | Every rule passes, risk 0 |
+| `no-go` checkout regression | DEMO-T25–T34 | 8/10 pass | DEMO-T31/T32 German VAT wrong (real `vat` bug), business-critical, reproduced by MCP → REL-001 (80%), REL-003, REL-004, REL-005 (risk 95) |
+| `hold` payment readiness | DEMO-T35–T44 | 9/10 pass | DEMO-T43 misses its 1s confirmation SLA (`payment-delay`); the MCP re-run follows the test case steps, waits for the text, and passes → probable defect not reproduced → INCONCLUSIVE → REL-007, REL-009 (HOLD). Pass rate stays at 90%, so no NO-GO rule fires |
+
+Notes: the pass-rate threshold is 90%, so the HOLD suite must not get a second failure. With live Jira (`DEFECTS_ADAPTER=live`), an open Jira issue that matches the DEMO-T43 failure would reclassify it as an application defect and turn HOLD into NO-GO. When test cases come from TestRail, import the new cases first (`npm run testrail:import`).
+
 ## Project structure
 
 Loosely coupled: each tool or application lives in its own folder and plugs into the dashboard through `failure-triage-dashboard/contracts`.
