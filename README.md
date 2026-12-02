@@ -1,11 +1,11 @@
-# AI-Powered Automation Failure Triage & Release Decision Platform
+# Automation Failure Triage & Release Decision Platform
 
-Single-page platform that turns an automation run into an evidence-backed **GO / NO-GO / HOLD** release recommendation for executives, without QA having to analyse each failure by hand.
+Single-page platform that turns an automation run into an evidence-backed **GO / NO-GO / HOLD** release recommendation for executives, without QA having to analyse each failure by hand. Failures are classified by a built-in, rule-based engine by default; an LLM (OpenAI or Anthropic) can optionally be plugged in.
 
 ```
 Allure results ─► collect + fingerprint ─► history match ─► Jira Cloud correlation
      │                                                          │
-Zephyr test cases ─────────────────────────────► AI classification (explainable)
+Zephyr test cases ─────────────────────────────► Failure classification (explainable)
                                                                 │
                               Playwright MCP re-validation (approved tests, N attempts)
                                                                 │
@@ -102,7 +102,7 @@ applications/
     playwright.config.ts  run-live-demo.mjs  run-demo.cmd
 failure-triage-dashboard/
   contracts/               Domain model + interfaces every integration implements (adapters, plugins)
-  server/                  API, triage pipeline, AI, policy, store; src/integrations/registry.ts lists plugins
+  server/                  API, triage pipeline, classification providers, policy, store; src/integrations/registry.ts lists plugins
   web/                     Dashboard (React + Vite)
   allure/                  Reads Allure results of any application
   playwright-mcp/          Re-runs failures through Playwright MCP
@@ -120,14 +120,14 @@ failure-triage-dashboard/
 | Domain model | `failure-triage-dashboard/contracts/domain.ts` |
 | Integration contracts / plugin registry | `failure-triage-dashboard/contracts`, `failure-triage-dashboard/server/src/integrations` |
 | Fingerprinting, history, Jira correlation, re-validation | `failure-triage-dashboard/server/src/pipeline` |
-| AI providers (built-in heuristic, OpenAI/Anthropic) | `failure-triage-dashboard/server/src/ai` |
+| Classification providers (built-in rules; optional OpenAI/Anthropic LLM) | `failure-triage-dashboard/server/src/ai` |
 | Release policy (YAML + engine) | `failure-triage-dashboard/server/config/release-policy.yaml`, `failure-triage-dashboard/server/src/policy` |
 | SQLite store (history, assessments, waivers, artifacts) | `failure-triage-dashboard/server/src/store` |
 | REST API | `failure-triage-dashboard/server/src/app.ts` |
 | Dashboard (React + Vite) | `failure-triage-dashboard/web/src` |
 
 ### Key principles
-- **The LLM never decides.** AI classifies and explains; the release decision comes only from the versioned YAML policy. Every assessment records the policy version and hash and the AI model/version.
+- **The classifier never decides.** The classification provider (built-in rules by default, optionally an LLM) classifies failures and explains them; the release decision comes only from the versioned YAML policy. Every assessment records the policy version and hash and the classification provider/version.
 - **Open defects are not auto-accepted.** A known open Jira defect blocks or holds the release until a business waiver (approver, role, justification, expiry) is recorded.
 - **A green re-run is not proof.** `NOT_REPRODUCED` only lowers confidence; the original failure stays visible, and functional failures on business-critical flows still need human confirmation.
 
