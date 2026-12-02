@@ -353,3 +353,36 @@ export interface AssessmentListItem {
   passRate: number;
   policyVersion: string;
 }
+
+/** Steps of one assessment run, in order (reported live while an execution is being assessed). */
+export const ASSESSMENT_STEPS = ['RESULTS', 'TEST_CASES', 'DEFECTS', 'TRIAGE', 'DECISION'] as const;
+export type AssessmentStep = (typeof ASSESSMENT_STEPS)[number];
+
+export interface AssessmentProgress {
+  executionId: string;
+  state: 'RUNNING' | 'DONE' | 'FAILED';
+  /** Step currently running (or the step that failed); null once done. */
+  step: AssessmentStep | null;
+  /** Human-readable outcome / live status per step. */
+  details: Partial<Record<AssessmentStep, string>>;
+  startedAt: string;
+  updatedAt: string;
+  assessmentId: string | null;
+  decision: Decision | null;
+  error: string | null;
+}
+
+/** Outcome of validating Allure results uploaded through the dashboard. */
+export interface UploadValidation {
+  tests: number;
+  passed: number;
+  failed: number;
+  broken: number;
+  skipped: number;
+  release: string;
+  environment: string;
+  build: string;
+  /** Failed/broken tests without a test case link (Allure TMS link): they cannot be re-run through Playwright MCP. */
+  failuresWithoutTestCase: string[];
+  warnings: string[];
+}

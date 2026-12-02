@@ -9,6 +9,7 @@ import { DefectsPanel } from './components/DefectsPanel';
 import { FailuresTable } from './components/FailuresTable';
 import { FailureDrawer } from './components/FailureDrawer';
 import { AuditFooter } from './components/AuditFooter';
+import { UploadPanel } from './components/UploadPanel';
 
 export function App() {
   const [list, setList] = useState<AssessmentListItem[]>([]);
@@ -18,6 +19,7 @@ export function App() {
   const [drill, setDrill] = useState<FailureRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const refreshList = useCallback(async (selectId?: string) => {
     const items = await api.listAssessments();
@@ -80,6 +82,9 @@ export function App() {
           <button className="btn" onClick={rerun} disabled={busy || !assessment}>
             {busy ? 'Re-assessing…' : 'Re-run assessment'}
           </button>
+          <button className="btn ghost light" onClick={() => setUploading(true)} data-testid="upload-open">
+            Upload Allure results
+          </button>
         </div>
       </header>
 
@@ -103,6 +108,18 @@ export function App() {
         </main>
       )}
       {drill && <FailureDrawer f={drill} onClose={() => setDrill(null)} />}
+      {uploading && (
+        <UploadPanel
+          onClose={() => {
+            setUploading(false);
+            refreshList().catch(() => {});
+          }}
+          onAssessed={(id) => {
+            setUploading(false);
+            refreshList(id).catch((e) => setError(e.message));
+          }}
+        />
+      )}
     </div>
   );
 }
