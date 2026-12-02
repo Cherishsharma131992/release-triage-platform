@@ -84,7 +84,9 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
 
   const inScope = (f: FailureRecord) => policy.validation.inconclusiveScope === 'all' || f.businessCritical;
 
-  const checks: Record<CheckId, () => { passed: boolean; details: string; evidence: string[] }> = {
+  // `subjects[i]` is the failure id behind `evidence[i]`, so the decision summary can list each failure once
+  // even when several rules flag it with different wording.
+  const checks: Record<CheckId, () => { passed: boolean; details: string; evidence: string[]; subjects?: string[] }> = {
     'min-pass-rate': () => ({
       passed: ctx.health.passRate >= policy.thresholds.minPassRate,
       details: `Pass rate ${ctx.health.passRate}% vs. required ${policy.thresholds.minPassRate}%.`,
@@ -100,6 +102,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: defects.length === 0,
         details: defects.length ? `${defects.length} unwaived blocking defect(s).` : 'No unwaived blocking defects.',
         evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]`),
+        subjects: defects.map((f) => f.id),
       };
     },
     'no-validated-high-impact-new-defects': () => {
@@ -114,6 +117,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} validated new high-impact application defect(s) without Jira.` : 'None found.',
         evidence: hits.map((f) => `${label(f)} — ${f.validation.status.toLowerCase()} via Playwright MCP, no Jira defect`),
+        subjects: hits.map((f) => f.id),
       };
     },
     'business-critical-functionality-passed': () => {
@@ -122,6 +126,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical test(s) failing due to application defects.` : 'All business-critical functionality passed or failures are non-product.',
         evidence: hits.map((f) => `${label(f)} (${f.component})`),
+        subjects: hits.map((f) => f.id),
       };
     },
     'risk-within-threshold': () => ({
@@ -139,6 +144,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: defects.length === 0,
         details: defects.length ? `${defects.length} open defect(s) without business approval / waiver.` : 'All open defects are waived or none exist.',
         evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]`),
+        subjects: defects.map((f) => f.id),
       };
     },
     'critical-validation-complete': () => {
@@ -155,6 +161,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} failure(s) with pending/inconclusive validation.` : 'All required validation complete.',
         evidence: hits.map((f) => `${label(f)} — ${f.validation.summary}`),
+        subjects: hits.map((f) => f.id),
       };
     },
     'integrations-available': () => {
@@ -171,14 +178,17 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical failure(s) below ${policy.thresholds.minConfidenceForCritical} confidence.` : 'Evidence sufficient.',
         evidence: hits.map((f) => `${label(f)} — confidence ${f.finalAnalysis.confidence}`),
+        subjects: hits.map((f) => f.id),
       };
     },
   };
 
+  const subjectsByRule = new Map<string, string[] | undefined>();
   const criteria: CriterionResult[] = policy.rules
     .filter((r) => r.enabled)
     .map((r) => {
       const result = checks[r.check]();
+      subjectsByRule.set(r.id, result.subjects);
       return {
         ruleId: r.id,
         name: r.name,
@@ -195,6 +205,25 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   const failed = criteria.filter((c) => !c.passed);
   const decision: Decision = failed.some((c) => c.outcomeIfFailed === 'NO_GO') ? 'NO_GO' : failed.length ? 'HOLD' : 'GO';
   const unique = (xs: string[]) => [...new Set(xs)];
+  /** Evidence of the failed rules with this outcome, one line per failure (the first rule in policy order wins). */
+  const summarize = (outcome: Decision) => {
+    const seen = new Set<string>();
+    const lines: string[] = [];
+    for (const c of failed.filter((x) => x.outcomeIfFailed === outcome)) {
+      if (!c.evidence.length) {
+        lines.push(c.details);
+        continue;
+      }
+      const subjects = subjectsByRule.get(c.ruleId);
+      c.evidence.forEach((line, i) => {
+        const key = subjects?.[i] ?? `line:${line}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        lines.push(line);
+      });
+    }
+    return unique(lines);
+  };
 
   return {
     decision: {
@@ -202,8 +231,8 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       riskScore,
       riskLevel,
       criteria,
-      blockers: unique(failed.filter((c) => c.outcomeIfFailed === 'NO_GO').flatMap((c) => (c.evidence.length ? c.evidence : [c.details]))),
-      outstandingValidations: unique(failed.filter((c) => c.outcomeIfFailed === 'HOLD').flatMap((c) => (c.evidence.length ? c.evidence : [c.details]))),
+      blockers: summarize('NO_GO'),
+      outstandingValidations: summarize('HOLD'),
       acceptedRisks: unique(
         ctx.failures
           .filter((f) => f.waiver && f.jira)
