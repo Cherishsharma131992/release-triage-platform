@@ -9,7 +9,8 @@
     "e2e:go": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'go'}}).status)\"",
     "e2e:no-go": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'no-go'}}).status)\"",
     "e2e:hold": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'hold'}}).status)\"",
-    "live": "node run-live-demo.mjs"
+    "live": "node run-live-demo.mjs",
+    "upload-test": "node run-upload-test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
