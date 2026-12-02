@@ -129,12 +129,12 @@ try {
   log(`Running ${suite ? `the "${suite}" release-decision suite (expected: ${SUITES[suite].expected})` : 'the Playwright suite'}` +
     `${headed ? ' (headed, slowed down)' : ''} -> Allure results in ${path.relative(root, runDir)}`);
   // Windows needs a shell to run npx.cmd (Node refuses to spawn .cmd files directly).
-  const suite = start(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test'], {
+  const playwrightRun = start(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test'], {
     cwd: demoDir,
     shell: process.platform === 'win32',
     env: { ...env, SHOP_URL: shopUrl, ALLURE_RUN_DIR: runDir, DEMO_BUILD: runId, DEMO_RELEASE: release, ...(suite ? { SUITE: suite } : {}) },
   });
-  const code = await exited(suite);
+  const code = await exited(playwrightRun);
   fs.writeFileSync(path.join(runDir, 'executor.json'), JSON.stringify({ name: 'Local demo (Playwright)', type: 'local', buildName: runId }, null, 2));
   log(`Playwright finished with exit code ${code} (failures are expected: the shop has injected bugs).`);
 
