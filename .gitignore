@@ -7,6 +7,7 @@ dist/
 coverage/
 .playwright-mcp/
 applications/demo-shop/.live/
+applications/demo-shop/.upload-test/
 applications/demo-shop/test-results/
 applications/demo-shop/allure-reports/*
 !applications/demo-shop/allure-reports/README.md

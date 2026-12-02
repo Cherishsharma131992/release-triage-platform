@@ -68,20 +68,24 @@ export function App() {
           </div>
         </div>
         <div className="controls">
-          <label>
-            Assessment
-            <select value={selectedId ?? ''} onChange={(e) => setSelectedId(e.target.value)} data-testid="assessment-select">
-              {latestPerExecution.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.build} · {a.environment} · {a.decision.replace('_', '-')}
-                </option>
-              ))}
-              {selectedId && !latestPerExecution.some((a) => a.id === selectedId) && <option value={selectedId}>Earlier run</option>}
-            </select>
-          </label>
-          <button className="btn" onClick={rerun} disabled={busy || !assessment}>
-            {busy ? 'Re-assessing…' : 'Re-run assessment'}
-          </button>
+          {list.length > 0 && (
+            <>
+              <label>
+                Assessment
+                <select value={selectedId ?? ''} onChange={(e) => setSelectedId(e.target.value)} data-testid="assessment-select">
+                  {latestPerExecution.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.build} · {a.environment} · {a.decision.replace('_', '-')}
+                    </option>
+                  ))}
+                  {selectedId && !latestPerExecution.some((a) => a.id === selectedId) && <option value={selectedId}>Earlier run</option>}
+                </select>
+              </label>
+              <button className="btn" onClick={rerun} disabled={busy || !assessment}>
+                {busy ? 'Re-assessing…' : 'Re-run assessment'}
+              </button>
+            </>
+          )}
           <button className="btn ghost light" onClick={() => setUploading(true)} data-testid="upload-open">
             Upload Allure results
           </button>
@@ -90,7 +94,18 @@ export function App() {
 
       {error && <div className="error">{error}</div>}
       {!assessment ? (
-        <div className="empty">{list.length ? 'Loading assessment…' : 'Waiting for the first automation execution to be assessed…'}</div>
+        list.length ? (
+          <div className="empty">Loading assessment…</div>
+        ) : (
+          <section className="card empty-upload" data-testid="empty-upload">
+            <h2>No assessments yet</h2>
+            <p className="muted">
+              Upload the Allure results of a test run (the <span className="mono">allure-results</span> folder or a .zip of it). Failures are triaged,
+              re-run through Playwright MCP, and the release policy recommends GO, NO-GO or HOLD.
+            </p>
+            <button className="btn" onClick={() => setUploading(true)}>Upload Allure results</button>
+          </section>
+        )
       ) : (
         <main>
           <DecisionBanner a={assessment} />
