@@ -22,7 +22,7 @@ const port = Number(env.PORT ?? 4000);
 const SUITES = {
   go: { bugs: '', expected: 'GO' },
   'no-go': { bugs: 'vat', expected: 'NO_GO' },
-  hold: { bugs: 'payment-delay', expected: 'HOLD' },
+  hold: { bugs: 'search', expected: 'HOLD' },
 };
 const suiteArg = process.argv.find((a) => a.startsWith('--suite='))?.slice('--suite='.length);
 const suite = (suiteArg ?? env.SUITE)?.trim().toLowerCase() || null;

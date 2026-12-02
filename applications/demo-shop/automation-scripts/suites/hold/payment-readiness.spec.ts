@@ -1,8 +1,8 @@
-// HOLD suite: payment readiness run against a build with slow payment confirmation (BUGS=payment-delay).
-// One business-critical test fails its 1-second confirmation SLA. The Playwright MCP re-run follows the test
-// case steps, which only wait for "Order confirmed", so it passes: a probable defect that cannot be reproduced.
-// The platform treats that as INCONCLUSIVE -> HOLD (REL-007 validation incomplete, REL-009 low confidence).
-// Pass rate stays at 90% (9/10), so no NO-GO rule fires.
+// HOLD suite: payment readiness run against a build with the case-sensitive search bug (BUGS=search).
+// One non-business-critical test (DEMO-T45) fails on that bug, which is tracked by an open, non-blocking Jira
+// defect (priority Medium -> severity Major) without a business waiver -> REL-006 -> HOLD.
+// Pass rate stays at 90% (9/10) and no business-critical test fails, so no NO-GO rule fires.
+// The Jira issue must link the test case: label it with the test case key (TestRail C-key when TCM_ADAPTER=testrail).
 import { expect, test } from '@playwright/test';
 import { zephyr } from '../../support/tcmLink';
 import { addToCart, checkout, signIn } from '../../support/shop';
@@ -59,12 +59,10 @@ test('Payment readiness: Standing Desk ships to United States without VAT', asyn
   await expect(page.locator('#total')).toHaveText('€400.00');
 });
 
-test('Payment readiness: order is confirmed within the 1-second SLA', async ({ page }) => {
-  await zephyr('DEMO-T43', script);
-  await checkout(page, 'France', 'Desk Lamp');
-  await page.getByRole('button', { name: 'Place order' }).click();
-  // Payment SLA: the confirmation must be shown within 1 second.
-  await expect(page.locator('#result')).toHaveText('Order confirmed', { timeout: 1_000 });
+test('Payment readiness: product search ignores letter case', async ({ page }) => {
+  await zephyr('DEMO-T45', script);
+  await page.goto('/products?q=lamp');
+  await expect(page.getByRole('heading', { name: 'Desk Lamp' })).toBeVisible({ timeout: 3_000 });
 });
 
 test('Payment readiness: empty cart shows the empty state', async ({ page }) => {
