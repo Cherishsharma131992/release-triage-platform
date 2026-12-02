@@ -41,8 +41,14 @@ export function DecisionBanner({ a }: { a: Assessment }) {
         </div>
       </div>
       <details className="explanation" open>
-        <summary>AI decision explanation</summary>
-        {d.explanation.split('\n\n').map((p, i) => <p key={i}>{p}</p>)}
+        <summary>Decision explanation</summary>
+        <ul>
+          {d.explanation
+            .split(/\n\s*\n/)
+            .map((p) => p.trim().replace(/^[-*•]\s+/, ''))
+            .filter(Boolean)
+            .map((p, i) => <li key={i}>{p}</li>)}
+        </ul>
       </details>
     </section>
   );
