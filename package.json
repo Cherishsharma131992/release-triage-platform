@@ -19,6 +19,8 @@
     "demo:no-go": "npm run build && npm run live -w @rtp/demo-shop -- --suite=no-go",
     "demo:hold": "npm run build && npm run live -w @rtp/demo-shop -- --suite=hold",
     "demo:upload": "npm run build && npm run upload-test -w @rtp/demo-shop",
+    "e2e:all": "npm run e2e:all -w @rtp/demo-shop",
+    "e2e:random": "npm run e2e:random -w @rtp/demo-shop --",
     "zephyr:import": "npm run zephyr:import -w @rtp/server --",
     "testrail:import": "npm run testrail:import -w @rtp/server --"
   },
