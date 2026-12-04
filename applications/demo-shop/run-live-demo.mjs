@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -106,6 +107,30 @@ async function waitFor(url, timeoutMs = 20_000) {
   throw new Error(`${url} did not come up within ${timeoutMs}ms`);
 }
 
+/** True once the platform lists the run, i.e. it reads this demo's live Allure results. */
+async function listsRun(platformUrl, executionId, timeoutMs = 20_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    try {
+      if ((await (await fetch(`${platformUrl}/api/executions`)).json()).some((e) => e.executionId === executionId)) return true;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  return false;
+}
+
+/** First port from `from` that nothing is listening on. */
+async function freePort(from) {
+  for (let p = from; p < from + 50; p++) {
+    const free = await new Promise((resolve) => {
+      const srv = net.createServer().once('error', () => resolve(false)).once('listening', () => srv.close(() => resolve(true)));
+      srv.listen(p);
+    });
+    if (free) return p;
+  }
+  throw new Error(`No free port found from ${from}.`);
+}
+
 /** Polls the platform until the run has an assessment (Playwright MCP re-runs included). */
 async function waitForAssessment(platformUrl, executionId, timeoutMs = Number(env.ASSESSMENT_TIMEOUT_MS ?? 15 * 60_000)) {
   const until = Date.now() + timeoutMs;
@@ -171,11 +196,22 @@ try {
   });
   const code = await exited(playwrightRun);
   fs.writeFileSync(path.join(runDir, 'executor.json'), JSON.stringify({ name: 'Local demo (Playwright)', type: 'local', buildName: runId }, null, 2));
-  log(`Playwright finished with exit code ${code} (failures are expected: the shop has injected bugs).`);
+  log(`Playwright finished with exit code ${code}${code ? ' (failures are expected: the shop has injected bugs)' : ' (all tests passed)'}.`);
 
   const browserPath = env.PLAYWRIGHT_MCP_EXECUTABLE_PATH || env.DEMO_CHROME_PATH || bundledChromium();
-  const platformUrl = `http://localhost:${port}`;
-  if (await isUp(`${platformUrl}/api/health`)) {
+  let platformPort = port;
+  let platformUrl = `http://localhost:${platformPort}`;
+  let reuse = await isUp(`${platformUrl}/api/health`);
+  // A dashboard on that port that does not list this run (e.g. the upload-only one from run-upload-test)
+  // would never assess it; start a separate platform instead of waiting for nothing.
+  if (reuse && !(await listsRun(platformUrl, runId))) {
+    platformPort = await freePort(port + 1);
+    console.warn(`[demo] WARNING: the dashboard already running on ${platformUrl} does not read the live demo results ` +
+      `(probably the upload-only dashboard from run-upload-test). Starting a separate one on port ${platformPort}.`);
+    platformUrl = `http://localhost:${platformPort}`;
+    reuse = false;
+  }
+  if (reuse) {
     log(`Platform already running on ${platformUrl} — its watcher will assess ${runId} automatically.`);
   } else {
     log(`Starting the platform on ${platformUrl} (live Allure + Playwright MCP; test cases: ${env.TCM_ADAPTER ?? 'file'}, defects: ${env.DEFECTS_ADAPTER ?? 'file'})`);
@@ -183,7 +219,7 @@ try {
       cwd: root,
       env: {
         ...env,
-        PORT: String(port),
+        PORT: String(platformPort),
         DB_PATH: path.join(live, 'triage.db'),
         RESULTS_ADAPTER: 'live',
         ALLURE_RESULTS_DIR: resultsRoot,
