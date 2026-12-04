@@ -18,6 +18,7 @@
     "demo:go": "npm run build && npm run live -w @rtp/demo-shop -- --suite=go",
     "demo:no-go": "npm run build && npm run live -w @rtp/demo-shop -- --suite=no-go",
     "demo:hold": "npm run build && npm run live -w @rtp/demo-shop -- --suite=hold",
+    "demo:random": "npm run build && npm run live -w @rtp/demo-shop -- --suite=all --random",
     "demo:upload": "npm run build && npm run upload-test -w @rtp/demo-shop",
     "e2e:all": "npm run e2e:all -w @rtp/demo-shop",
     "e2e:random": "npm run e2e:random -w @rtp/demo-shop --",

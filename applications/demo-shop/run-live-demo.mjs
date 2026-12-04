@@ -1,6 +1,6 @@
 // Live end-to-end demo: demo shop with injected bugs -> real Playwright run with Allure output ->
 // platform (live Allure + live Playwright MCP re-validation, Zephyr/Jira from JSON exports) -> dashboard.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,9 +23,19 @@ const SUITES = {
   go: { bugs: '', expected: 'GO' },
   'no-go': { bugs: 'vat', expected: 'NO_GO' },
   hold: { bugs: 'search', expected: 'HOLD' },
+  // Every spec (regression + the three suites) as one pool; the decision depends on which tests run.
+  all: { bugs: 'vat,search', expected: null },
 };
-const suiteArg = process.argv.find((a) => a.startsWith('--suite='))?.slice('--suite='.length);
+/** `--name=value` → "value", bare `--name` → "", absent → undefined. */
+const arg = (name) => {
+  const a = process.argv.find((x) => x === `--${name}` || x.startsWith(`--${name}=`));
+  return a === undefined ? undefined : a.slice(name.length + 3);
+};
+const suiteArg = arg('suite');
 const suite = (suiteArg ?? env.SUITE)?.trim().toLowerCase() || null;
+// --random[=MIN-MAX] runs a random MIN..MAX tests (default 5-8) from the selected pool instead of all of them.
+const randomArg = arg('random') ?? env.RANDOM;
+const randomRange = randomArg === undefined ? null : (/^(\d+)-(\d+)$/.exec(randomArg ?? '') ?? [, 5, 8]).slice(1, 3).map(Number);
 if (suite && !SUITES[suite]) {
   console.error(`[demo] Unknown SUITE "${suite}" (expected ${Object.keys(SUITES).join(', ')}).`);
   process.exit(1);
@@ -34,7 +44,7 @@ const bugs = env.BUGS ?? (suite ? SUITES[suite].bugs : 'vat,search');
 const release = env.DEMO_RELEASE ?? '1.0.0';
 // Headed by default (suite and Playwright MCP re-runs); HEADED=0 runs headless (CI).
 const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
-const runId = `demo-run-${suite ? `${suite}-` : ''}${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
+const runId = `demo-run-${suite ? `${suite}-` : ''}${randomRange ? 'random-' : ''}${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
 const resultsRoot = path.join(demoDir, 'allure-reports', 'live');
 const children = [];
 
@@ -54,6 +64,25 @@ function start(cmd, args, opts) {
   const child = spawn(cmd, args, { stdio: 'inherit', ...opts });
   children.push(child);
   return child;
+}
+
+/** Lists the pool's tests as "file:line" filters and picks a random MIN..MAX of them. */
+function pickRandomTests([min, max]) {
+  const listed = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test', '--list'], {
+    cwd: demoDir,
+    shell: process.platform === 'win32',
+    encoding: 'utf8',
+    env: { ...env, ...(suite ? { SUITE: suite } : {}) },
+  });
+  // "--list" prints "  <file>:<line>:<col> › <title>"; Playwright filters are regexes, so use forward slashes.
+  const all = [...(listed.stdout ?? '').matchAll(/^\s+(\S+\.spec\.ts:\d+):\d+ /gm)].map((m) => m[1].replaceAll('\\', '/'));
+  if (!all.length) throw new Error(`No tests found to pick from (playwright --list failed: ${listed.stderr?.trim() || listed.status}).`);
+  const count = Math.min(all.length, min + Math.floor(Math.random() * (Math.max(min, max) - min + 1)));
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  return all.slice(0, count);
 }
 
 const exited = (child) => new Promise((resolve) => child.on('exit', (code) => resolve(code)));
@@ -126,10 +155,16 @@ try {
   }
 
   const runDir = path.join(resultsRoot, runId);
-  log(`Running ${suite ? `the "${suite}" release-decision suite (expected: ${SUITES[suite].expected})` : 'the Playwright suite'}` +
-    `${headed ? ' (headed, slowed down)' : ''} -> Allure results in ${path.relative(root, runDir)}`);
+  const picked = randomRange ? pickRandomTests(randomRange) : [];
+  const pool = suite === 'all' ? 'all tests (regression + go/no-go/hold suites)' : suite ? `the "${suite}" suite` : 'the regression specs';
+  if (picked.length) {
+    log(`Random run: picked ${picked.length} test(s) from ${pool}:\n${picked.map((t) => `  ${t}`).join('\n')}`);
+  } else {
+    log(`Running ${suite && SUITES[suite].expected ? `the "${suite}" release-decision suite (expected: ${SUITES[suite].expected})` : pool}`);
+  }
+  log(`Playwright${headed ? ' (headed, slowed down)' : ''} -> Allure results in ${path.relative(root, runDir)}`);
   // Windows needs a shell to run npx.cmd (Node refuses to spawn .cmd files directly).
-  const playwrightRun = start(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test'], {
+  const playwrightRun = start(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test', ...picked], {
     cwd: demoDir,
     shell: process.platform === 'win32',
     env: { ...env, SHOP_URL: shopUrl, ALLURE_RUN_DIR: runDir, DEMO_BUILD: runId, DEMO_RELEASE: release, ...(suite ? { SUITE: suite } : {}) },
@@ -172,7 +207,7 @@ try {
     const id = (f) => f.testCaseKey ?? f.testName;
     log(`Assessed ${runId}: ${assessment.decision.decision}. ${assessment.failures.length} failures, ${executed.length} re-run in Playwright MCP ` +
       `(passed: ${passed.map(id).join(', ') || 'none'}; still failing: ${executed.filter((f) => !passed.includes(f)).map(id).join(', ') || 'none'}).`);
-    if (suite && assessment.decision.decision !== SUITES[suite].expected) {
+    if (suite && !picked.length && SUITES[suite].expected && assessment.decision.decision !== SUITES[suite].expected) {
       console.warn(`[demo] WARNING: the "${suite}" suite is designed to produce ${SUITES[suite].expected} but got ${assessment.decision.decision}. ` +
         'Check the failed release criteria on the dashboard (e.g. a live Jira issue matched a failure, or the shop ran with other bugs).');
     }
