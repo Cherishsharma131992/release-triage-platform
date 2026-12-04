@@ -24,6 +24,7 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.kpi{background:#f8fafc;border-radius:8px;padding:10px;text-align:center}
 .kpi-value{font-size:22px;font-weight:700}.kpi-label{font-size:11px;color:var(--muted)}.kpi.good .kpi-value{color:var(--good)}.kpi.bad .kpi-value{color:var(--bad)}.kpi.warn .kpi-value{color:var(--warn)}
 .stack{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:14px 0 6px}.good-bg{background:var(--good)}.bad-bg{background:var(--bad)}.warn-bg{background:var(--warn)}.muted-bg{background:#cbd5e1}
+.health-block+.health-block{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}.health-block h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .integrations,.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#e2e8f0;color:#334155;margin-left:4px;white-space:nowrap;text-decoration:none}
 .pill.ok,.int-AVAILABLE{background:#dcfce7;color:#166534}.int-DEGRADED{background:#fef3c7;color:#92400e}.int-UNAVAILABLE{background:#fee2e2;color:#991b1b}
