@@ -5,29 +5,43 @@
   -Pool  regression (default) | all | go | no-go | hold
          "all" is one pool of every spec: regression + the go/no-go/hold suites.
   -Min / -Max  how many tests to pick (inclusive, default 5..8).
-  -TestsOnly   only run the picked tests with Playwright (no dashboard, no MCP).
+  -TestsOnly   only run the picked tests with Playwright (no dashboard, no MCP; needs a shop on port 4100).
+  -Tests       run exactly these test cases instead of a random pick: TestRail ids (C54) or DEMO-T keys,
+               comma or space separated. Pool/Min/Max are ignored.
 
   Examples (from the repo root):
     npm.cmd run e2e:random -- -Pool all
     npm.cmd run e2e:random -- -Pool all -Min 3 -Max 4
     npm.cmd run e2e:random -- -Pool all -TestsOnly
+    npm.cmd run e2e:tests -- C54,C56,C57,C49,C51
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
   [ValidateSet('regression', 'all', 'go', 'no-go', 'hold')] [string] $Pool = 'regression',
   [int] $Min = 5,
   [int] $Max = 8,
-  [switch] $TestsOnly
+  [switch] $TestsOnly,
+  [string[]] $Tests,
+  # PowerShell may hand "C54,C56" over as separate words; collect the rest as test ids too.
+  [Parameter(ValueFromRemainingArguments = $true)] [string[]] $MoreTests
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if ($Min -lt 1 -or $Max -lt $Min) { throw "Expected 1 <= Min <= Max (got Min=$Min, Max=$Max)." }
+$testIds = @(@($Tests) + @($MoreTests) | ForEach-Object { "$_" -split '[,\s]+' } | Where-Object { $_ })
+if ($MoreTests -and -not $Tests) { throw "Unexpected argument(s): $($MoreTests -join ' '). To pick test cases use -Tests C54,C56." }
+if ($testIds -and $TestsOnly) { throw '-Tests runs through the dashboard; it cannot be combined with -TestsOnly.' }
 
 if (-not $TestsOnly) {
   # The live demo picks the tests, runs them, starts the dashboard and opens it in the browser.
   $demoArgs = [System.Collections.Generic.List[string]]::new()
   $demoArgs.Add('run-live-demo.mjs')
-  if ($Pool -ne 'regression') { $demoArgs.Add("--suite=$Pool") }
-  $demoArgs.Add("--random=$Min-$Max")
+  if ($testIds) {
+    $demoArgs.Add("--tests=$($testIds -join ',')")
+  } else {
+    if ($Pool -ne 'regression') { $demoArgs.Add("--suite=$Pool") }
+    $demoArgs.Add("--random=$Min-$Max")
+  }
   node $demoArgs
   exit $LASTEXITCODE
 }

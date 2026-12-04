@@ -33,7 +33,9 @@ const arg = (name) => {
   return a === undefined ? undefined : a.slice(name.length + 3);
 };
 const suiteArg = arg('suite');
-const suite = (suiteArg ?? env.SUITE)?.trim().toLowerCase() || null;
+// --tests=C54,C56,DEMO-T6 runs exactly those test cases (TestRail ids or DEMO-T keys), from any spec.
+const testsArg = arg('tests') ?? env.TESTS;
+const suite = testsArg ? 'all' : (suiteArg ?? env.SUITE)?.trim().toLowerCase() || null;
 // --random[=MIN-MAX] runs a random MIN..MAX tests (default 5-8) from the selected pool instead of all of them.
 const randomArg = arg('random') ?? env.RANDOM;
 const randomRange = randomArg === undefined ? null : (/^(\d+)-(\d+)$/.exec(randomArg ?? '') ?? [, 5, 8]).slice(1, 3).map(Number);
@@ -45,7 +47,7 @@ const bugs = env.BUGS ?? (suite ? SUITES[suite].bugs : 'vat,search');
 const release = env.DEMO_RELEASE ?? '1.0.0';
 // Headed by default (suite and Playwright MCP re-runs); HEADED=0 runs headless (CI).
 const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
-const runId = `demo-run-${suite ? `${suite}-` : ''}${randomRange ? 'random-' : ''}${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
+const runId = `demo-run-${testsArg ? 'selected-' : `${suite ? `${suite}-` : ''}${randomRange ? 'random-' : ''}`}${new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-')}`;
 const resultsRoot = path.join(demoDir, 'allure-reports', 'live');
 const children = [];
 
@@ -65,6 +67,30 @@ function start(cmd, args, opts) {
   const child = spawn(cmd, args, { stdio: 'inherit', ...opts });
   children.push(child);
   return child;
+}
+
+/**
+ * Resolves test-case keys (TestRail ids like C54, or DEMO-T9) to "file:line" filters: each test is
+ * tagged in its spec with zephyr('DEMO-T…'), and the TestRail key map translates C-ids to DEMO-T keys.
+ */
+function testsForKeys(list) {
+  const keyMapFile = path.join(root, 'test-case-management', 'testrail', 'mapping', 'testrail-key-map.json');
+  const keyMap = fs.existsSync(keyMapFile) ? JSON.parse(fs.readFileSync(keyMapFile, 'utf8')) : {};
+  const toLocal = Object.fromEntries(Object.entries(keyMap).map(([local, tr]) => [String(tr).toUpperCase(), local]));
+  const scriptsDir = path.join(demoDir, 'automation-scripts');
+  const located = new Map();
+  for (const file of fs.readdirSync(scriptsDir, { recursive: true }).filter((f) => f.endsWith('.spec.ts'))) {
+    let testLine = 0;
+    fs.readFileSync(path.join(scriptsDir, file), 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*test\(/.test(line)) testLine = i + 1;
+      const tag = /zephyr\('([^']+)'/.exec(line);
+      if (tag && testLine) located.set(tag[1], `${file.replaceAll('\\', '/')}:${testLine}`);
+    });
+  }
+  const wanted = list.split(/[,\s]+/).filter(Boolean).map((k) => k.toUpperCase());
+  const missing = wanted.filter((k) => !located.has(toLocal[k] ?? k));
+  if (missing.length) throw new Error(`Unknown test case(s): ${missing.join(', ')}. Use TestRail ids (C54) or DEMO-T keys (DEMO-T9).`);
+  return [...new Set(wanted.map((k) => located.get(toLocal[k] ?? k)))];
 }
 
 /** Lists the pool's tests as "file:line" filters and picks a random MIN..MAX of them. */
@@ -180,9 +206,11 @@ try {
   }
 
   const runDir = path.join(resultsRoot, runId);
-  const picked = randomRange ? pickRandomTests(randomRange) : [];
+  const picked = testsArg ? testsForKeys(testsArg) : randomRange ? pickRandomTests(randomRange) : [];
   const pool = suite === 'all' ? 'all tests (regression + go/no-go/hold suites)' : suite ? `the "${suite}" suite` : 'the regression specs';
-  if (picked.length) {
+  if (testsArg) {
+    log(`Running ${picked.length} selected test(s) (${testsArg}):\n${picked.map((t) => `  ${t}`).join('\n')}`);
+  } else if (picked.length) {
     log(`Random run: picked ${picked.length} test(s) from ${pool}:\n${picked.map((t) => `  ${t}`).join('\n')}`);
   } else {
     log(`Running ${suite && SUITES[suite].expected ? `the "${suite}" release-decision suite (expected: ${SUITES[suite].expected})` : pool}`);
