@@ -9,6 +9,8 @@
     "e2e:go": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'go'}}).status)\"",
     "e2e:no-go": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'no-go'}}).status)\"",
     "e2e:hold": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'hold'}}).status)\"",
+    "e2e:all": "node -e \"process.exit(require('child_process').spawnSync('npx playwright test',{stdio:'inherit',shell:true,env:{...process.env,SUITE:'all'}}).status)\"",
+    "e2e:random": "powershell -NoProfile -ExecutionPolicy Bypass -File run-random-tests.ps1",
     "live": "node run-live-demo.mjs",
     "upload-test": "node run-upload-test.mjs"
   },
