@@ -1,22 +1,36 @@
 <#
-  Runs a random selection of Playwright tests.
+  Runs a random selection of Playwright tests, then (by default) triages the run on the dashboard:
+  failures are re-run through Playwright MCP and the dashboard opens with GO / NO-GO / HOLD.
 
   -Pool  regression (default) | all | go | no-go | hold
          "all" is one pool of every spec: regression + the go/no-go/hold suites.
   -Min / -Max  how many tests to pick (inclusive, default 5..8).
+  -TestsOnly   only run the picked tests with Playwright (no dashboard, no MCP).
 
-  Examples:
-    .\run-random-tests.ps1 -Pool all
-    .\run-random-tests.ps1 -Pool all -Min 3 -Max 4
-    npm.cmd run test:random -- -Pool all
+  Examples (from the repo root):
+    npm.cmd run e2e:random -- -Pool all
+    npm.cmd run e2e:random -- -Pool all -Min 3 -Max 4
+    npm.cmd run e2e:random -- -Pool all -TestsOnly
 #>
 param(
   [ValidateSet('regression', 'all', 'go', 'no-go', 'hold')] [string] $Pool = 'regression',
   [int] $Min = 5,
-  [int] $Max = 8
+  [int] $Max = 8,
+  [switch] $TestsOnly
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+if ($Min -lt 1 -or $Max -lt $Min) { throw "Expected 1 <= Min <= Max (got Min=$Min, Max=$Max)." }
+
+if (-not $TestsOnly) {
+  # The live demo picks the tests, runs them, starts the dashboard and opens it in the browser.
+  $demoArgs = [System.Collections.Generic.List[string]]::new()
+  $demoArgs.Add('run-live-demo.mjs')
+  if ($Pool -ne 'regression') { $demoArgs.Add("--suite=$Pool") }
+  $demoArgs.Add("--random=$Min-$Max")
+  node $demoArgs
+  exit $LASTEXITCODE
+}
 
 if ($Pool -eq 'regression') { Remove-Item Env:SUITE -ErrorAction SilentlyContinue } else { $env:SUITE = $Pool }
 
