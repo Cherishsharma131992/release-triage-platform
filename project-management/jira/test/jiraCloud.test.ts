@@ -80,6 +80,18 @@ describe('JiraCloudAdapter', () => {
     expect(h.message).not.toContain('tok');
   });
 
+  it('explains a rejected API token (HTTP 401)', async () => {
+    const cfg = jiraConfigFromEnv({ JIRA_BASE_URL: 'https://acme.atlassian.net', JIRA_EMAIL: 'qa@acme.io', JIRA_API_TOKEN: 'tok', JIRA_PROJECT_KEYS: 'SHOP' });
+    const unauthorized = (async () =>
+      new Response('Client must be authenticated to access this resource.', { status: 401 })) as typeof fetch;
+    const h = await new JiraCloudAdapter({ ...cfg, fetchImpl: unauthorized }).healthCheck();
+    expect(h.ok).toBe(false);
+    expect(h.message).toMatch(/HTTP 401: Client must be authenticated/);
+    expect(h.message).toMatch(/API token has probably expired or been revoked/);
+    expect(h.message).toContain('https://id.atlassian.com/manage-profile/security/api-tokens');
+    expect(h.message).not.toContain('tok ');
+  });
+
   it('flattens nested ADF', () => {
     expect(adfToText({ type: 'doc', content: [{ type: 'heading', content: [{ type: 'text', text: 'A' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'B' }, { type: 'hardBreak' }, { type: 'text', text: 'C' }] }] })).toBe('A\nB\nC\n');
   });
