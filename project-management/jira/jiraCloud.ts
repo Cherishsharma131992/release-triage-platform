@@ -1,6 +1,6 @@
 import type { JiraIssue, JiraPriority, JiraSeverity, JiraStatusCategory } from '../../failure-triage-dashboard/contracts/domain';
 import type { DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
-import { HttpClient, requireEnv } from '../../failure-triage-dashboard/contracts/http';
+import { HttpClient, HttpError, requireEnv } from '../../failure-triage-dashboard/contracts/http';
 
 export interface JiraCloudConfig {
   baseUrl: string;
@@ -118,7 +118,16 @@ export class JiraCloudAdapter implements DefectTrackerAdapter {
       await this.http.get('/rest/api/3/myself');
       return { ok: true };
     } catch (err) {
-      return { ok: false, message: (err as Error).message };
+      const message = (err as Error).message;
+      // Jira answers 401 for a wrong email/token pair and for expired or revoked API tokens alike.
+      if (err instanceof HttpError && err.status === 401) {
+        return {
+          ok: false,
+          message: `${message} Jira did not accept JIRA_EMAIL / JIRA_API_TOKEN: the API token has probably expired or been revoked. ` +
+            'Create a new one at https://id.atlassian.com/manage-profile/security/api-tokens, put it in .env as JIRA_API_TOKEN, and restart the platform.',
+        };
+      }
+      return { ok: false, message };
     }
   }
 
