@@ -232,6 +232,39 @@ export interface FailureRecord {
   releaseImpact: ReleaseImpact;
   riskContribution: number;
   potentialGenuineDefect: boolean;
+  /** Bug raised in the defect tracker from the dashboard for this failure (absent until reported). */
+  reportedDefect?: ReportedDefect | null;
+}
+
+export interface ReportedDefect {
+  key: string;
+  url: string;
+  summary: string;
+  issueType: string;
+  reportedAt: string;
+  attachments: number;
+}
+
+/** Bug report filled in on the dashboard. Description is plain text: "## " headings, "- " bullets, ``` code blocks. */
+export interface NewDefectDraft {
+  project: string;
+  issueType: string;
+  summary: string;
+  description: string;
+  priority: JiraPriority | null;
+  labels: string[];
+  components: string[];
+  affectsVersions: string[];
+}
+
+/** What the defect tracker accepts when creating an issue (live Jira: read from its create metadata). */
+export interface DefectCreateOptions {
+  tracker: string;
+  projects: string[];
+  issueTypes: string[];
+  priorities: JiraPriority[];
+  /** Optional fields the project accepts. */
+  fields: { priority: boolean; labels: boolean; components: boolean; affectsVersions: boolean; attachments: boolean };
 }
 
 export interface CriterionResult {

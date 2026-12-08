@@ -1,5 +1,5 @@
-import type { JiraIssue, JiraPriority, JiraSeverity, JiraStatusCategory } from '../../failure-triage-dashboard/contracts/domain';
-import type { DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
+import type { DefectCreateOptions, JiraIssue, JiraPriority, JiraSeverity, JiraStatusCategory, NewDefectDraft } from '../../failure-triage-dashboard/contracts/domain';
+import type { CreatedDefect, DefectAttachment, DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
 import { HttpClient, HttpError, requireEnv } from '../../failure-triage-dashboard/contracts/http';
 
 export interface JiraCloudConfig {
@@ -48,6 +48,18 @@ interface JiraApiIssue {
   };
 }
 
+interface CreateIssueType {
+  id: string;
+  name: string;
+  subtask?: boolean;
+}
+
+interface CreateField {
+  fieldId: string;
+  required?: boolean;
+  allowedValues?: Array<{ name?: string; value?: string }>;
+}
+
 const PRIORITIES: JiraPriority[] = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
 const SEVERITIES: JiraSeverity[] = ['Blocker', 'Critical', 'Major', 'Minor', 'Trivial'];
 const PRIORITY_TO_SEVERITY: Record<JiraPriority, JiraSeverity> = {
@@ -68,6 +80,65 @@ export function adfToText(node: unknown): string {
   if (n.type === 'hardBreak') return '\n';
   const inner = adfToText(n.content ?? []);
   return ['paragraph', 'heading', 'codeBlock', 'listItem', 'blockquote'].includes(n.type ?? '') ? `${inner}\n` : inner;
+}
+
+type AdfNode = Record<string, unknown>;
+const adfText = (text: string): AdfNode => ({ type: 'text', text });
+
+/**
+ * Plain text → Atlassian Document Format: "## " lines become headings, "- " lines bullet lists,
+ * ``` fences code blocks, other lines paragraphs (single newlines kept as line breaks).
+ */
+export function textToAdf(text: string): AdfNode {
+  const content: AdfNode[] = [];
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  let para: string[] = [];
+  let bullets: string[] = [];
+  const flushPara = () => {
+    if (!para.length) return;
+    const inline: AdfNode[] = [];
+    para.forEach((l, i) => {
+      if (i) inline.push({ type: 'hardBreak' });
+      if (l) inline.push(adfText(l));
+    });
+    content.push({ type: 'paragraph', content: inline });
+    para = [];
+  };
+  const flushBullets = () => {
+    if (!bullets.length) return;
+    content.push({
+      type: 'bulletList',
+      content: bullets.map((b) => ({ type: 'listItem', content: [{ type: 'paragraph', content: b ? [adfText(b)] : [] }] })),
+    });
+    bullets = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trimStart().startsWith('```')) {
+      flushPara();
+      flushBullets();
+      const code: string[] = [];
+      while (++i < lines.length && !lines[i].trimStart().startsWith('```')) code.push(lines[i]);
+      const body = code.join('\n');
+      content.push({ type: 'codeBlock', content: body ? [adfText(body)] : [] });
+    } else if (/^#{1,6}\s/.test(line)) {
+      flushPara();
+      flushBullets();
+      content.push({ type: 'heading', attrs: { level: 3 }, content: [adfText(line.replace(/^#+\s+/, ''))] });
+    } else if (/^\s*[-*]\s+/.test(line)) {
+      flushPara();
+      bullets.push(line.replace(/^\s*[-*]\s+/, ''));
+    } else if (!line.trim()) {
+      flushPara();
+      flushBullets();
+    } else {
+      flushBullets();
+      para.push(line);
+    }
+  }
+  flushPara();
+  flushBullets();
+  return { type: 'doc', version: 1, content };
 }
 
 function normalizePriority(name: string | undefined): JiraPriority {
@@ -163,6 +234,113 @@ export class JiraCloudAdapter implements DefectTrackerAdapter {
       nextPageToken = page.isLast === false ? page.nextPageToken : undefined;
     } while (nextPageToken && out.length < max);
     return out;
+  }
+
+  /** Issue types and fields the configured projects accept, from Jira's create metadata (first project decides the fields). */
+  async createOptions(): Promise<DefectCreateOptions> {
+    const project = this.cfg.projects[0];
+    const types = await this.issueTypesFor(project);
+    const fields = types.length ? await this.fieldsFor(project, types[0].id) : new Map<string, CreateField>();
+    const priorities = (fields.get('priority')?.allowedValues ?? [])
+      .map((v) => PRIORITIES.find((p) => p.toLowerCase() === (v.name ?? '').toLowerCase()))
+      .filter((p): p is JiraPriority => !!p);
+    return {
+      tracker: this.name,
+      projects: this.cfg.projects,
+      issueTypes: types.map((t) => t.name),
+      priorities: priorities.length ? priorities : [...PRIORITIES],
+      fields: {
+        priority: fields.has('priority'),
+        labels: fields.has('labels'),
+        components: fields.has('components'),
+        affectsVersions: fields.has('versions'),
+        attachments: fields.has('attachment'),
+      },
+    };
+  }
+
+  /**
+   * Creates the issue with only the fields the project's screen accepts (Jira rejects unknown fields),
+   * then uploads the attachments. Fails when the issue cannot be created; attachment problems only add a warning.
+   */
+  async createIssue(draft: NewDefectDraft, attachments: DefectAttachment[] = []): Promise<CreatedDefect> {
+    const types = await this.issueTypesFor(draft.project);
+    const type = types.find((t) => t.name.toLowerCase() === draft.issueType.toLowerCase());
+    if (!type) throw new Error(`Jira project ${draft.project} has no issue type "${draft.issueType}" (available: ${types.map((t) => t.name).join(', ') || 'none'})`);
+    const accepts = await this.fieldsFor(draft.project, type.id);
+    const labels = draft.labels.map((l) => l.trim().replace(/\s+/g, '-')).filter(Boolean);
+    const fields: Record<string, unknown> = {
+      project: { key: draft.project },
+      issuetype: { id: type.id },
+      summary: draft.summary.trim().slice(0, 255),
+      description: textToAdf(draft.description),
+    };
+    if (draft.priority && accepts.has('priority')) fields.priority = { name: draft.priority };
+    if (labels.length && accepts.has('labels')) fields.labels = labels;
+    if (draft.components.length && accepts.has('components')) fields.components = draft.components.map((name) => ({ name }));
+    if (draft.affectsVersions.length && accepts.has('versions')) fields.versions = draft.affectsVersions.map((name) => ({ name }));
+    const created = await this.http.post<{ key: string }>('/rest/api/3/issue', { fields });
+
+    let attached = 0;
+    const failed: string[] = [];
+    if (attachments.length && accepts.has('attachment')) {
+      for (const a of attachments) {
+        const form = new FormData();
+        form.append('file', new Blob([new Uint8Array(a.data)], { type: a.contentType }), a.name);
+        try {
+          await this.http.postForm(`/rest/api/3/issue/${encodeURIComponent(created.key)}/attachments`, form, { 'X-Atlassian-Token': 'no-check' });
+          attached++;
+        } catch (err) {
+          failed.push(`${a.name}: ${(err as Error).message}`);
+        }
+      }
+    }
+    const now = new Date().toISOString();
+    const priority = draft.priority ?? 'Medium';
+    return {
+      issue: {
+        key: created.key,
+        summary: fields.summary as string,
+        description: draft.description,
+        issueType: type.name,
+        status: 'To Do',
+        statusCategory: 'To Do',
+        severity: PRIORITY_TO_SEVERITY[priority],
+        priority,
+        components: fields.components ? draft.components : [],
+        labels: fields.labels ? labels : [],
+        affectsVersions: fields.versions ? draft.affectsVersions : [],
+        fixVersions: [],
+        linkedTestCases: [...new Set([...labels.join(' ').matchAll(new RegExp(`\\b${this.cfg.testCaseKeyPattern}\\b`, 'g'))].map((m) => m[0]))],
+        created: now,
+        updated: now,
+        resolutionDate: null,
+        url: `${this.cfg.baseUrl.replace(/\/+$/, '')}/browse/${created.key}`,
+      },
+      attached,
+      warning: failed.length ? `Issue ${created.key} was created, but ${failed.length} attachment(s) could not be uploaded: ${failed.join('; ')}` : undefined,
+    };
+  }
+
+  /** Creatable, non-subtask issue types of a project; the configured bug types (JIRA_BUG_ISSUE_TYPES) come first and, when any exist, are the only ones offered. */
+  private async issueTypesFor(project: string): Promise<Array<{ id: string; name: string }>> {
+    const res = await this.http.get<{ issueTypes?: CreateIssueType[]; values?: CreateIssueType[] }>(
+      `/rest/api/3/issue/createmeta/${encodeURIComponent(project)}/issuetypes`,
+      { maxResults: 100 },
+    );
+    const all = (res.issueTypes ?? res.values ?? []).filter((t) => !t.subtask && t.name.toLowerCase() !== 'epic');
+    const preferred = this.cfg.issueTypes
+      .map((name) => all.find((t) => t.name.toLowerCase() === name.toLowerCase()))
+      .filter((t): t is CreateIssueType => !!t);
+    return (preferred.length ? preferred : all).map(({ id, name }) => ({ id, name }));
+  }
+
+  private async fieldsFor(project: string, issueTypeId: string): Promise<Map<string, CreateField>> {
+    const res = await this.http.get<{ fields?: CreateField[]; values?: CreateField[] }>(
+      `/rest/api/3/issue/createmeta/${encodeURIComponent(project)}/issuetypes/${encodeURIComponent(issueTypeId)}`,
+      { maxResults: 200 },
+    );
+    return new Map((res.fields ?? res.values ?? []).map((f) => [f.fieldId, f]));
   }
 
   map(i: JiraApiIssue): JiraIssue {

@@ -1,4 +1,4 @@
-import type { Execution, ExecutionSummary, JiraIssue, TestCase, Attachment } from './domain';
+import type { DefectCreateOptions, Execution, ExecutionSummary, JiraIssue, NewDefectDraft, TestCase, Attachment } from './domain';
 
 export interface HealthCheckResult {
   ok: boolean;
@@ -33,6 +33,23 @@ export interface JiraSearchQuery {
 export interface DefectTrackerAdapter extends AdapterBase {
   getIssues(keys: string[]): Promise<JiraIssue[]>;
   searchIssues(query: JiraSearchQuery): Promise<JiraIssue[]>;
+  /** Issue creation is optional: trackers that cannot create issues leave both out. */
+  createOptions?(): Promise<DefectCreateOptions>;
+  createIssue?(draft: NewDefectDraft, attachments?: DefectAttachment[]): Promise<CreatedDefect>;
+}
+
+export interface DefectAttachment {
+  name: string;
+  contentType: string;
+  data: Buffer;
+}
+
+export interface CreatedDefect {
+  issue: JiraIssue;
+  /** Number of attachments the tracker accepted. */
+  attached: number;
+  /** Set when the issue was created but some attachments could not be uploaded. */
+  warning?: string;
 }
 
 export interface RevalidationRequest {

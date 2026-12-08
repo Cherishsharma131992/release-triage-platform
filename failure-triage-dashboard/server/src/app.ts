@@ -8,6 +8,8 @@ import type { ReleasePolicy } from './policy/policy';
 import type { Store } from './store/store';
 import { UPLOAD_LIMITS, UploadError, type UploadService } from './uploads/uploadService';
 import { newId } from './util/ids';
+import { HttpError } from '../../contracts/http';
+import { BugReportError, BugReporter } from './pipeline/bugReport';
 
 export interface AppDeps {
   store: Store;
@@ -35,11 +37,26 @@ const UploadInput = z.object({
   build: z.string().max(120).optional(),
 });
 
-type Handler = (req: Request, res: Response) => Promise<unknown> | unknown;
+const BugReportInput = z.object({
+  draft: z.object({
+    project: z.string().trim().min(1, 'Choose a project'),
+    issueType: z.string().trim().min(1, 'Choose an issue type'),
+    summary: z.string().trim().min(5, 'Summary must be at least 5 characters').max(255),
+    description: z.string().trim().min(10, 'Description must be at least 10 characters').max(30_000),
+    priority: z.enum(['Highest', 'High', 'Medium', 'Low', 'Lowest']).nullable(),
+    labels: z.array(z.string().trim().min(1).max(255)).max(20),
+    components: z.array(z.string().trim().min(1)).max(10),
+    affectsVersions: z.array(z.string().trim().min(1)).max(10),
+  }),
+  attachEvidence: z.boolean().default(true),
+});
+
+type Handler =(req: Request, res: Response) => Promise<unknown> | unknown;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
 export function createApp({ store, adapters, service, policy, uploads, webDist }: AppDeps): express.Express {
   const app = express();
+  const bugs = new BugReporter(store, () => adapters.defects);
 
   // Upload of Allure results from the dashboard: create → PUT each file (or a .zip) → complete.
   // Registered before express.json so result files (JSON) arrive as raw bytes.
@@ -116,7 +133,18 @@ export function createApp({ store, adapters, service, policy, uploads, webDist }
     res.status(202).json({ assessmentId: a.id, decision: a.decision.decision });
   }));
 
-  app.get('/api/policy', (_req, res) => res.json(policy()));
+  /** Prefilled bug report for a failure (new, application defect, reproduced by Playwright MCP); reviewed in the dashboard before submitting. */
+  app.get('/api/assessments/:id/failures/:failureId/bug-draft', wrap(async (req, res) => {
+    res.json(await bugs.draft(req.params.id, req.params.failureId));
+  }));
+
+  /** Creates the reviewed bug in Jira and records its key on the failure. */
+  app.post('/api/assessments/:id/failures/:failureId/bug', wrap(async (req, res) => {
+    const { draft, attachEvidence } = BugReportInput.parse(req.body);
+    res.status(201).json(await bugs.report(req.params.id, req.params.failureId, draft, attachEvidence));
+  }));
+
+  app.get('/api/policy',(_req, res) => res.json(policy()));
 
   app.get('/api/waivers', (_req, res) => res.json(store.listWaivers()));
 
@@ -141,6 +169,9 @@ export function createApp({ store, adapters, service, policy, uploads, webDist }
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof z.ZodError) return res.status(400).json({ error: 'Validation failed', issues: err.issues });
     if (err instanceof UploadError) return res.status(400).json({ error: err.message, details: err.details });
+    if (err instanceof BugReportError) return res.status(err.status).json({ error: err.message });
+    // Defect tracker refused the request (e.g. Jira 400 for a field value): show its reason instead of a bare 500.
+    if (err instanceof HttpError) return res.status(502).json({ error: err.message });
     if ((err as { type?: string }).type === 'entity.too.large') {
       return res.status(413).json({ error: `File too large (maximum ${UPLOAD_LIMITS.fileBytes / 1024 / 1024} MB per file).` });
     }

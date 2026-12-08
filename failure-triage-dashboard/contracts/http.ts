@@ -27,15 +27,28 @@ export class HttpClient {
     return this.request<T>('POST', path, {}, body);
   }
 
-  private async request<T>(method: string, path: string, query: Record<string, string | number | undefined>, body?: unknown): Promise<T> {
+  /** multipart/form-data POST (e.g. file uploads); `headers` are added to the client's own. */
+  postForm<T>(path: string, form: FormData, headers: Record<string, string> = {}): Promise<T> {
+    return this.request<T>('POST', path, {}, form, headers);
+  }
+
+  private async request<T>(
+    method: string,
+    path: string,
+    query: Record<string, string | number | undefined>,
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ): Promise<T> {
     const url = new URL(this.opts.baseUrl.replace(/\/+$/, '') + path);
     for (const [k, v] of Object.entries(query)) if (v !== undefined) url.searchParams.set(k, String(v));
+    const isForm = body instanceof FormData;
     let res: Response;
     try {
       res = await this.fetchImpl(url, {
         method,
-        headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...this.opts.headers },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        // FormData sets its own multipart Content-Type (with boundary).
+        headers: { Accept: 'application/json', ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' }), ...this.opts.headers, ...extraHeaders },
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
         signal: AbortSignal.timeout(this.opts.timeoutMs ?? 20_000),
       });
     } catch (err) {

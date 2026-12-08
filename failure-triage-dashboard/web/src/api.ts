@@ -1,4 +1,16 @@
-import type { Assessment, AssessmentListItem, AssessmentProgress, ExecutionSummary, UploadValidation, Waiver } from '../../contracts/domain';
+import type {
+  Assessment,
+  AssessmentListItem,
+  AssessmentProgress,
+  Attachment,
+  DefectCreateOptions,
+  ExecutionSummary,
+  FailureRecord,
+  NewDefectDraft,
+  ReportedDefect,
+  UploadValidation,
+  Waiver,
+} from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
 export { ASSESSMENT_STEPS } from '../../contracts/domain';
@@ -55,7 +67,17 @@ export const api = {
       body: JSON.stringify(w),
     }).then((r) => json<Waiver>(r)),
   artifactUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}`,
+  bugDraft: (assessmentId: string, failureId: string) =>
+    fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/bug-draft`)
+      .then((r) => json<{ draft: NewDefectDraft; options: DefectCreateOptions; evidence: Attachment[] }>(r)),
+  reportBug: (assessmentId: string, failureId: string, draft: NewDefectDraft, attachEvidence: boolean) =>
+    post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/bug`, { draft, attachEvidence })
+      .then((r) => json<{ reported: ReportedDefect; warning: string | null; assessment: Assessment }>(r)),
 };
+
+/** Same rule as the server: new (no Jira), application defect, reproduced by the Playwright MCP re-run, not yet reported. */
+export const canReportBug = (f: FailureRecord) =>
+  !f.reportedDefect && f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && f.validation.status === 'REPRODUCED';
 
 export const pretty = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 export const decisionLabel = (d: string) => d.replace('_', '-');
