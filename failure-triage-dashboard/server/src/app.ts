@@ -10,6 +10,8 @@ import { UPLOAD_LIMITS, UploadError, type UploadService } from './uploads/upload
 import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
+import { htmlToPdf, PdfUnavailableError } from './report/pdf';
+import { renderReportHtml, reportFileName } from './report/reportHtml';
 
 export interface AppDeps {
   store: Store;
@@ -18,6 +20,8 @@ export interface AppDeps {
   policy: () => ReleasePolicy;
   uploads: UploadService;
   webDist?: string;
+  /** HTML → PDF renderer for report downloads (default: headless Chromium). */
+  renderPdf?: (html: string) => Promise<Buffer>;
 }
 
 const WaiverInput = z.object({
@@ -54,7 +58,7 @@ const BugReportInput = z.object({
 type Handler =(req: Request, res: Response) => Promise<unknown> | unknown;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
-export function createApp({ store, adapters, service, policy, uploads, webDist }: AppDeps): express.Express {
+export function createApp({ store, adapters, service, policy, uploads, webDist, renderPdf = htmlToPdf }: AppDeps): express.Express {
   const app = express();
   const bugs = new BugReporter(store, () => adapters.defects);
 
@@ -121,6 +125,22 @@ export function createApp({ store, adapters, service, policy, uploads, webDist }
     res.json(a);
   });
 
+  /** The assessment as a downloadable PDF report (?inline=1 opens it in the browser instead). */
+  app.get('/api/assessments/:id/report.pdf', wrap(async (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    const pdf = await renderPdf(renderReportHtml(a));
+    const disposition = req.query.inline ? 'inline' : 'attachment';
+    res.set('Content-Disposition', `${disposition}; filename="${reportFileName(a)}"`).type('application/pdf').send(pdf);
+  }));
+
+  /** Same report as HTML (what the PDF is rendered from). */
+  app.get('/api/assessments/:id/report.html', (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    res.type('html').send(renderReportHtml(a));
+  });
+
   app.post('/api/assessments', wrap(async (req, res) => {
     const { executionId } = ExecutionInput.parse(req.body);
     res.status(201).json(await service.assess(executionId));
@@ -170,6 +190,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist }
     if (err instanceof z.ZodError) return res.status(400).json({ error: 'Validation failed', issues: err.issues });
     if (err instanceof UploadError) return res.status(400).json({ error: err.message, details: err.details });
     if (err instanceof BugReportError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof PdfUnavailableError) return res.status(503).json({ error: err.message });
     // Defect tracker refused the request (e.g. Jira 400 for a field value): show its reason instead of a bare 500.
     if (err instanceof HttpError) return res.status(502).json({ error: err.message });
     if ((err as { type?: string }).type === 'entity.too.large') {
