@@ -10,6 +10,7 @@ import { FailuresTable } from './components/FailuresTable';
 import { FailureDrawer } from './components/FailureDrawer';
 import { AuditFooter } from './components/AuditFooter';
 import { UploadPanel } from './components/UploadPanel';
+import { BugReportDialog } from './components/BugReportDialog';
 
 export function App() {
   const [list, setList] = useState<AssessmentListItem[]>([]);
@@ -20,6 +21,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [reporting, setReporting] = useState<FailureRecord | null>(null);
 
   const refreshList = useCallback(async (selectId?: string) => {
     const items = await api.listAssessments();
@@ -114,7 +116,7 @@ export function App() {
             <ValidationPanel a={assessment} />
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
-          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} />
+          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} />
           <div className="grid two">
             <CriteriaPanel a={assessment} />
             <DefectsPanel a={assessment} onWaiverAdded={rerun} />
@@ -122,7 +124,19 @@ export function App() {
           <AuditFooter a={assessment} />
         </main>
       )}
-      {drill && <FailureDrawer f={drill} onClose={() => setDrill(null)} />}
+      {drill && <FailureDrawer f={drill} onClose={() => setDrill(null)} onReport={setReporting} />}
+      {reporting && assessment && (
+        <BugReportDialog
+          a={assessment}
+          f={reporting}
+          onClose={() => setReporting(null)}
+          onReported={(updated) => {
+            // Show the new key in the table and in the open drawer without reloading.
+            if (updated.id === assessment.id) setAssessment(updated);
+            setDrill((d) => (d ? updated.failures.find((x) => x.id === d.id) ?? d : d));
+          }}
+        />
+      )}
       {uploading && (
         <UploadPanel
           onClose={() => {

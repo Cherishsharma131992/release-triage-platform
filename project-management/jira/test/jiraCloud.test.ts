@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JiraCloudAdapter, adfToText, jiraConfigFromEnv } from '../jiraCloud';
+import { JiraCloudAdapter, adfToText, jiraConfigFromEnv, textToAdf } from '../jiraCloud';
 import { fakeFetch } from '../../../failure-triage-dashboard/contracts/testing/fakeFetch';
 
 const issue = (key: string, extra: Record<string, unknown> = {}) => ({
@@ -90,6 +90,73 @@ describe('JiraCloudAdapter', () => {
     expect(h.message).toMatch(/API token has probably expired or been revoked/);
     expect(h.message).toContain('https://id.atlassian.com/manage-profile/security/api-tokens');
     expect(h.message).not.toContain('tok ');
+  });
+
+  describe('creating issues', () => {
+    const meta = {
+      '/createmeta/SHOP/issuetypes': () => ({ issueTypes: [{ id: '1', name: 'Task' }, { id: '2', name: 'Bug' }, { id: '3', name: 'Subtask', subtask: true }, { id: '4', name: 'Epic' }] }),
+      // Bug screen: no components or versions.
+      '/createmeta/SHOP/issuetypes/2': () => ({
+        fields: [
+          { fieldId: 'summary', required: true },
+          { fieldId: 'description' },
+          { fieldId: 'labels' },
+          { fieldId: 'attachment' },
+          { fieldId: 'priority', allowedValues: [{ name: 'High' }, { name: 'Medium' }, { name: 'Weird' }] },
+        ],
+      }),
+    };
+    const draft = {
+      project: 'SHOP', issueType: 'Bug', summary: 'Checkout total wrong', description: '## Steps\n- open cart\n- pay\n\nActual:\n```\nError: 1 != 2\n```',
+      priority: 'High' as const, labels: ['SHOP-T402', 'release triage'], components: ['Checkout'], affectsVersions: ['2.14.0'],
+    };
+
+    it('offers the configured bug types and the fields the project accepts', async () => {
+      const { a } = adapter(meta);
+      const o = await a.createOptions();
+      expect(o.issueTypes).toEqual(['Bug']); // JIRA_BUG_ISSUE_TYPES defaults to Bug, which exists
+      expect(o.priorities).toEqual(['High', 'Medium']);
+      expect(o.fields).toEqual({ priority: true, labels: true, components: false, affectsVersions: false, attachments: true });
+    });
+
+    it('sends only accepted fields, converts the description to ADF and uploads attachments', async () => {
+      const { a, calls } = adapter({ ...meta, '/rest/api/3/issue': () => ({ id: '100', key: 'SHOP-7' }), '/issue/SHOP-7/attachments': () => [{ id: '9' }] });
+      const r = await a.createIssue(draft, [{ name: 'shot.png', contentType: 'image/png', data: Buffer.from([1, 2, 3]) }]);
+      const create = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/rest/api/3/issue'))!;
+      const fields = (create.body as { fields: Record<string, unknown> }).fields;
+      expect(fields).toMatchObject({ project: { key: 'SHOP' }, issuetype: { id: '2' }, summary: 'Checkout total wrong', priority: { name: 'High' }, labels: ['SHOP-T402', 'release-triage'] });
+      expect(fields).not.toHaveProperty('components');
+      expect(fields).not.toHaveProperty('versions');
+      expect((fields.description as { content: Array<{ type: string }> }).content.map((n) => n.type)).toEqual(['heading', 'bulletList', 'paragraph', 'codeBlock']);
+      const upload = calls.find((c) => c.url.pathname.endsWith('/attachments'))!;
+      expect(upload.headers['X-Atlassian-Token']).toBe('no-check');
+      expect(upload.body).toBeInstanceOf(FormData);
+      expect(r).toMatchObject({ attached: 1, issue: { key: 'SHOP-7', url: 'https://acme.atlassian.net/browse/SHOP-7', issueType: 'Bug', linkedTestCases: ['SHOP-T402'] } });
+      expect(r.warning).toBeUndefined();
+    });
+
+    it('rejects an issue type the project does not have', async () => {
+      const { a } = adapter(meta);
+      await expect(a.createIssue({ ...draft, issueType: 'Story' })).rejects.toThrow(/no issue type "Story" \(available: Bug\)/);
+    });
+
+    it('keeps the issue when an attachment fails, with a warning', async () => {
+      const { a } = adapter({ ...meta, '/rest/api/3/issue': () => ({ key: 'SHOP-8' }) }); // attachments route → 404
+      const r = await a.createIssue(draft, [{ name: 'shot.png', contentType: 'image/png', data: Buffer.from([1]) }]);
+      expect(r.issue.key).toBe('SHOP-8');
+      expect(r.attached).toBe(0);
+      expect(r.warning).toMatch(/SHOP-8 was created, but 1 attachment/);
+    });
+  });
+
+  it('converts plain text to ADF without empty text nodes', () => {
+    const doc = textToAdf('Line 1\nLine 2\n\n## Head\n- a\n-  b\n```\ncode\n```');
+    expect(doc.content).toEqual([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Line 1' }, { type: 'hardBreak' }, { type: 'text', text: 'Line 2' }] },
+      { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'Head' }] },
+      { type: 'bulletList', content: ['a', 'b'].map((t) => ({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] })) },
+      { type: 'codeBlock', content: [{ type: 'text', text: 'code' }] },
+    ]);
   });
 
   it('flattens nested ADF', () => {

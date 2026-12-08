@@ -1,4 +1,4 @@
-import { pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
+import { canReportBug, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
@@ -12,9 +12,46 @@ const matches = (f: FailureRecord, filter: FailureFilter) => {
   }
 };
 
-const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+/** Matched Jira defect, the bug reported from the dashboard, or the button to report one. */
+function JiraCell({ f, onReport }: { f: FailureRecord; onReport: (f: FailureRecord) => void }) {
+  if (f.jira) return <><span className="mono">{f.jira.issue.key}</span><div className="muted">{f.jira.issue.severity} · {f.jira.issue.status}</div></>;
+  if (f.reportedDefect) {
+    return (
+      <>
+        <a className="mono" href={f.reportedDefect.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} data-testid="reported-bug">
+          {f.reportedDefect.key}
+        </a>
+        <div className="muted">Reported from dashboard</div>
+      </>
+    );
+  }
+  if (canReportBug(f)) {
+    return (
+      <button
+        className="btn small report-bug"
+        data-testid="report-bug"
+        title="New application defect reproduced by Playwright MCP: report it in Jira"
+        onClick={(e) => {
+          e.stopPropagation();
+          onReport(f);
+        }}
+      >
+        Report bug in Jira
+      </button>
+    );
+  }
+  return <span className="muted">—</span>;
+}
 
-export function FailuresTable({ a, filter, onFilter, onOpen }: { a: Assessment; filter: FailureFilter; onFilter: (f: FailureFilter) => void; onOpen: (f: FailureRecord) => void }) {
+const impactRank ={ BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport }: {
+  a: Assessment;
+  filter: FailureFilter;
+  onFilter: (f: FailureFilter) => void;
+  onOpen: (f: FailureRecord) => void;
+  onReport: (f: FailureRecord) => void;
+}) {
   const rows = a.failures.filter((f) => matches(f, filter)).sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
   return (
     <section className="card">
@@ -46,7 +83,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen }: { a: Assessment; 
                 <span className={`pill cls-${f.finalAnalysis.classification}`}>{pretty(f.finalAnalysis.classification)}</span>
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>
               </td>
-              <td className="small">{f.jira ? <><span className="mono">{f.jira.issue.key}</span><div className="muted">{f.jira.issue.severity} · {f.jira.issue.status}</div></> : <span className="muted">—</span>}</td>
+              <td className="small"><JiraCell f={f} onReport={onReport} /></td>
               <td className="small">{pretty(f.validation.status)}</td>
               <td><span className={`pill impact-${f.releaseImpact}`}>{pretty(f.releaseImpact)}</span></td>
             </tr>

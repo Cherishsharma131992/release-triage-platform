@@ -1,4 +1,4 @@
-import { api, pct, pretty, type Attachment, type FailureRecord } from '../api';
+import { api, canReportBug, pct, pretty, type Attachment, type FailureRecord } from '../api';
 
 function Evidence({ items }: { items: Attachment[] }) {
   if (!items.length) return <p className="muted small">No attachments.</p>;
@@ -18,7 +18,7 @@ function Evidence({ items }: { items: Attachment[] }) {
   );
 }
 
-export function FailureDrawer({ f, onClose }: { f: FailureRecord; onClose: () => void }) {
+export function FailureDrawer({ f, onClose, onReport }: { f: FailureRecord; onClose: () => void; onReport: (f: FailureRecord) => void }) {
   const ai = f.finalAnalysis;
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -55,6 +55,16 @@ export function FailureDrawer({ f, onClose }: { f: FailureRecord; onClose: () =>
             <div className="muted small">{f.jira.issue.severity} / {f.jira.issue.priority} · {f.jira.issue.status} · match {pretty(f.jira.method)} ({f.jira.score})</div>
             <ul className="small">{f.jira.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
             {f.waiver && <div className="small">Waiver {f.waiver.id}: {f.waiver.approvedBy} ({f.waiver.approverRole}) — {f.waiver.justification}</div>}
+          </div>
+        ) : f.reportedDefect ? (
+          <div className="box">
+            <a href={f.reportedDefect.url} target="_blank" rel="noreferrer" className="mono">{f.reportedDefect.key}</a> — {f.reportedDefect.summary}
+            <div className="muted small">{f.reportedDefect.issueType} reported from the dashboard on {new Date(f.reportedDefect.reportedAt).toLocaleString()}</div>
+          </div>
+        ) : canReportBug(f) ? (
+          <div className="box report-box">
+            <p className="small">No Jira defect matches this failure. It is classified as an application defect and the Playwright MCP re-run reproduced it.</p>
+            <button className="btn small" onClick={() => onReport(f)} data-testid="drawer-report-bug">Report bug in Jira</button>
           </div>
         ) : <p className="muted">No matching Jira defect.</p>}
 
