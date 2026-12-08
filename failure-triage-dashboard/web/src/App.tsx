@@ -22,6 +22,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [reporting, setReporting] = useState<FailureRecord | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const refreshList = useCallback(async (selectId?: string) => {
     const items = await api.listAssessments();
@@ -51,6 +52,19 @@ export function App() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const downloadPdf = async () => {
+    if (!assessment) return;
+    setDownloading(true);
+    setError(null);
+    try {
+      await api.downloadReport(assessment.id);
+    } catch (e) {
+      setError(`PDF download failed: ${(e as Error).message}`);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -85,6 +99,10 @@ export function App() {
               </label>
               <button className="btn" onClick={rerun} disabled={busy || !assessment}>
                 {busy ? 'Re-assessing…' : 'Re-run assessment'}
+              </button>
+              <button className="btn ghost light" onClick={downloadPdf} disabled={downloading || !assessment} data-testid="download-pdf"
+                title="Download this assessment as a PDF report">
+                {downloading ? 'Preparing PDF…' : 'Download PDF'}
               </button>
             </>
           )}

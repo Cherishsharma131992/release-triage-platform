@@ -67,6 +67,19 @@ export const api = {
       body: JSON.stringify(w),
     }).then((r) => json<Waiver>(r)),
   artifactUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}`,
+  /** Fetches the assessment's PDF report and saves it under the server's file name. */
+  downloadReport: async (assessmentId: string) => {
+    const res = await fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/report.pdf`);
+    if (!res.ok) await json<never>(res);
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'release-report.pdf';
+    const url = URL.createObjectURL(await res.blob());
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return name;
+  },
   bugDraft: (assessmentId: string, failureId: string) =>
     fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/bug-draft`)
       .then((r) => json<{ draft: NewDefectDraft; options: DefectCreateOptions; evidence: Attachment[] }>(r)),

@@ -1,0 +1,75 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app';
+import { htmlToPdf, PdfUnavailableError } from '../src/report/pdf';
+import { renderReportHtml, reportFileName } from '../src/report/reportHtml';
+import { testContext } from './helpers';
+
+const binary = (res: request.Response, cb: (err: Error | null, body: Buffer) => void) => {
+  const chunks: Buffer[] = [];
+  res.on('data', (c: Buffer) => chunks.push(c));
+  res.on('end', () => cb(null, Buffer.concat(chunks)));
+};
+
+async function setup(renderPdf?: (html: string) => Promise<Buffer>) {
+  const ctx = testContext();
+  const a = await ctx.service.assess('exec-2.14.0-rc.3');
+  return { a, app: createApp({ ...ctx, webDist: undefined, renderPdf }) };
+}
+
+describe('PDF report', () => {
+  it('covers the decision, health before/after MCP, criteria, failures and audit', async () => {
+    const { a } = await setup();
+    const html = renderReportHtml(a);
+    expect(html).toContain('NO-GO');
+    expect(html).toContain(`Release ${a.execution.release} · build ${a.execution.build}`);
+    expect(html).toContain('Automation run (before Playwright MCP)');
+    expect(html).toContain('After Playwright MCP re-runs');
+    for (const c of a.decision.criteria) expect(html).toContain(c.ruleId);
+    for (const f of a.failures) expect(html).toContain(f.testCaseKey!);
+    expect(html).toContain('SHOP-1301');
+    expect(html).toContain(a.audit.policy.hash);
+    expect(reportFileName(a)).toBe('release-2.14.0-build-2.14.0-rc.3-NO-GO.pdf');
+  });
+
+  it('escapes text from test results', async () => {
+    const { a } = await setup();
+    a.failures[0].testName = '<script>alert(1)</script>';
+    expect(renderReportHtml(a)).not.toContain('<script>alert(1)</script>');
+  });
+
+  it('serves the PDF as a download', async () => {
+    let rendered = '';
+    const { a, app } = await setup(async (html) => {
+      rendered = html;
+      return Buffer.from('%PDF-1.7 fake');
+    });
+    const res = await request(app).get(`/api/assessments/${a.id}/report.pdf`).buffer(true).parse(binary).expect(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="release-2.14.0-build-2.14.0-rc.3-NO-GO.pdf"');
+    expect((res.body as Buffer).toString()).toBe('%PDF-1.7 fake');
+    expect(rendered).toContain('Mandatory release criteria');
+    await request(app).get('/api/assessments/nope/report.pdf').expect(404);
+  });
+
+  it('explains when the PDF renderer is unavailable', async () => {
+    const { a, app } = await setup(async () => {
+      throw new PdfUnavailableError('Could not start Chromium for the PDF export. Install it with: npx playwright install chromium');
+    });
+    const res = await request(app).get(`/api/assessments/${a.id}/report.pdf`).expect(503);
+    expect(res.body.error).toMatch(/Install Google Chrome|npx playwright install chromium/);
+  });
+
+  it('renders a real PDF with headless Chromium', async () => {
+    const { a } = await setup();
+    let pdf: Buffer;
+    try {
+      pdf = await htmlToPdf(renderReportHtml(a));
+    } catch (err) {
+      if (err instanceof PdfUnavailableError) return console.warn(`skipped: ${err.message}`);
+      throw err;
+    }
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pdf.length).toBeGreaterThan(10_000);
+  }, 60_000);
+});
