@@ -295,10 +295,16 @@ export interface PolicyRef {
   hash: string;
 }
 
+/** Which pass rate the release policy judged. */
+export type PassRateBasis = 'AFTER_REVALIDATION' | 'AUTOMATION_RUN';
+
 export interface ReleaseDecision {
   decision: Decision;
   riskScore: number;
   riskLevel: RiskLevel;
+  /** Pass rate the policy used (absent in assessments saved before this was recorded: those used the automation run). */
+  passRate?: number;
+  passRateBasis?: PassRateBasis;
   criteria: CriterionResult[];
   blockers: string[];
   outstandingValidations: string[];

@@ -1,5 +1,5 @@
 import { displayCategory, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
-import { healthAfterRevalidation } from '../../../contracts/health';
+import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
 const esc = (s: unknown) =>
@@ -104,15 +104,19 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   <table>
     <thead><tr><th></th><th>Total</th><th>Passed</th><th>Failed</th><th>Broken</th><th>Skipped</th><th>Pass rate</th></tr></thead>
     <tbody>
-      ${healthRow('Automation run (before Playwright MCP)', a.health)}
-      ${healthRow('After Playwright MCP re-runs', after.health)}
+      ${healthRow(`Automation run (before Playwright MCP)${policyUsesAfterRerun(a) ? '' : ' · used by release policy'}`, a.health)}
+      ${healthRow(`After Playwright MCP re-runs${policyUsesAfterRerun(a) ? ' · used by release policy' : ''}`, after.health)}
     </tbody>
   </table>
   <p class="muted small">${
     after.rerun === 0
       ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
       : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ${after.rerun - after.recovered} still failing.`
-  } The release policy's pass-rate rule uses the automation run.</p>
+  } ${
+    policyUsesAfterRerun(a)
+      ? 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.'
+      : "The release policy's pass-rate rule uses the automation run."
+  }</p>
 
   <div class="cols keep" style="grid-template-columns: 1.3fr 1fr">
     <div>

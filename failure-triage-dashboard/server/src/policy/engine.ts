@@ -9,6 +9,8 @@ import type {
   ReleaseImpact,
   RiskLevel,
 } from '../../../contracts/domain';
+import type { PassRateBasis } from '../../../contracts/domain';
+import { healthAfterRerun } from '../../../contracts/health';
 import { round } from '../util/text';
 import type { CheckId, ReleasePolicy } from './policy';
 
@@ -77,7 +79,17 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
     impacts[f.id] = { releaseImpact: impact, riskContribution: round(risk, 1) };
     riskScore += risk;
   }
-  riskScore += Math.max(0, policy.thresholds.minPassRate - ctx.health.passRate) * policy.risk.passRatePenaltyPerPoint;
+  // Pass rate the policy judges: by default the one after the Playwright MCP re-runs (failures that passed on re-run count as passed).
+  const afterRerun = healthAfterRerun(ctx.health, ctx.failures);
+  const basis: PassRateBasis = policy.thresholds.passRateBasis === 'automation-run' ? 'AUTOMATION_RUN' : 'AFTER_REVALIDATION';
+  const passRate = basis === 'AUTOMATION_RUN' ? ctx.health.passRate : afterRerun.health.passRate;
+  const passRateText =
+    basis === 'AUTOMATION_RUN'
+      ? `Pass rate ${passRate}% (automation run)`
+      : afterRerun.recovered
+        ? `Pass rate ${passRate}% after Playwright MCP re-runs (automation run ${ctx.health.passRate}%; ${afterRerun.recovered} failure(s) passed on re-run)`
+        : `Pass rate ${passRate}% after Playwright MCP re-runs`;
+  riskScore += Math.max(0, policy.thresholds.minPassRate - passRate) * policy.risk.passRatePenaltyPerPoint;
   riskScore = round(Math.min(100, riskScore), 1);
   const riskLevel: RiskLevel =
     riskScore < policy.risk.levels.low ? 'LOW' : riskScore < policy.risk.levels.medium ? 'MEDIUM' : riskScore < policy.risk.levels.high ? 'HIGH' : 'CRITICAL';
@@ -88,8 +100,8 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   // even when several rules flag it with different wording.
   const checks: Record<CheckId, () => { passed: boolean; details: string; evidence: string[]; subjects?: string[] }> = {
     'min-pass-rate': () => ({
-      passed: ctx.health.passRate >= policy.thresholds.minPassRate,
-      details: `Pass rate ${ctx.health.passRate}% vs. required ${policy.thresholds.minPassRate}%.`,
+      passed: passRate >= policy.thresholds.minPassRate,
+      details: `${passRateText} vs. required ${policy.thresholds.minPassRate}%.`,
       evidence: [],
     }),
     'no-unwaived-blocking-defects': () => {
@@ -230,6 +242,8 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       decision,
       riskScore,
       riskLevel,
+      passRate,
+      passRateBasis: basis,
       criteria,
       blockers: summarize('NO_GO'),
       outstandingValidations: summarize('HOLD'),

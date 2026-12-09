@@ -31,6 +31,8 @@ export const PolicySchema = z.object({
     minPassRate: z.number().min(0).max(100),
     maxRiskScore: z.number().min(0).max(100),
     minConfidenceForCritical: z.number().min(0).max(1),
+    /** Which pass rate the pass-rate rule and the risk penalty use: after the Playwright MCP re-runs (default) or the raw automation run. */
+    passRateBasis: z.enum(['after-revalidation', 'automation-run']).default('after-revalidation'),
   }),
   blockingDefects: z.object({
     severities: z.array(severity),

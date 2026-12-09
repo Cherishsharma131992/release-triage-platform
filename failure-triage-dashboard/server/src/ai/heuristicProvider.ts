@@ -226,8 +226,12 @@ export class HeuristicProvider implements AIProvider {
     const label = decision.decision.replace('_', '-');
     const failed = decision.criteria.filter((c) => !c.passed);
     const parts: string[] = [];
+    const afterMcp = decision.passRateBasis === 'AFTER_REVALIDATION' && decision.passRate !== undefined && decision.passRate !== health.passRate;
+    const passRates = afterMcp
+      ? `a ${health.passRate}% pass rate in the automation run and ${decision.passRate}% after the Playwright MCP re-runs (the rate the release policy applies)`
+      : `a ${health.passRate}% pass rate`;
     parts.push(
-      `Recommendation: ${label}. Release ${execution.release} (build ${execution.build}, ${execution.environment}) executed ${health.executed} tests with a ${health.passRate}% pass rate. ` +
+      `Recommendation: ${label}. Release ${execution.release} (build ${execution.build}, ${execution.environment}) executed ${health.executed} tests with ${passRates}. ` +
         `Overall risk score is ${decision.riskScore}/100 (${decision.riskLevel}).`,
     );
     if (failed.length === 0) {
