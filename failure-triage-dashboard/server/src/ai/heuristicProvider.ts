@@ -1,4 +1,4 @@
-import type { AIClassification, FailureClassification, ModelInfo } from '../../../contracts/domain';
+import { knownOpenDefectCount, type AIClassification, type FailureClassification, type ModelInfo } from '../../../contracts/domain';
 import { round } from '../util/text';
 import type { AIProvider, DecisionExplanationInput, FailureAnalysisInput, ValidationAssessmentInput } from './provider';
 
@@ -138,9 +138,9 @@ export class HeuristicProvider implements AIProvider {
       }
       const conf = j.method === 'SEMANTIC' ? 0.55 + 0.35 * j.score : 0.92;
       return this.build(cls, conf, reasoning, signals, `${ROOT_CAUSE[cls]} Tracked as ${j.issue.key}: ${j.issue.summary}.`,
-        input.category === 'KNOWN_OPEN_DEFECT'
-          ? `Known issue ${j.issue.key}: confirm a business waiver exists or fix before release.`
-          : `Link failure to ${j.issue.key} and confirm the fix version / waiver.`);
+        j.method === 'SEMANTIC'
+          ? `Probable known issue ${j.issue.key} (text match): confirm it is the same defect, then confirm a business waiver exists or fix before release.`
+          : `Known issue ${j.issue.key}: confirm a business waiver exists or fix before release.`);
     }
 
     if (scores.size === 0) {
@@ -226,8 +226,12 @@ export class HeuristicProvider implements AIProvider {
     const label = decision.decision.replace('_', '-');
     const failed = decision.criteria.filter((c) => !c.passed);
     const parts: string[] = [];
+    const afterMcp = decision.passRateBasis === 'AFTER_REVALIDATION' && decision.passRate !== undefined && decision.passRate !== health.passRate;
+    const passRates = afterMcp
+      ? `a ${health.passRate}% pass rate in the automation run and ${decision.passRate}% after the Playwright MCP re-runs (the rate the release policy applies)`
+      : `a ${health.passRate}% pass rate`;
     parts.push(
-      `Recommendation: ${label}. Release ${execution.release} (build ${execution.build}, ${execution.environment}) executed ${health.executed} tests with a ${health.passRate}% pass rate. ` +
+      `Recommendation: ${label}. Release ${execution.release} (build ${execution.build}, ${execution.environment}) executed ${health.executed} tests with ${passRates}. ` +
         `Overall risk score is ${decision.riskScore}/100 (${decision.riskLevel}).`,
     );
     if (failed.length === 0) {
@@ -242,7 +246,7 @@ export class HeuristicProvider implements AIProvider {
     if (decision.outstandingValidations.length) parts.push(`Outstanding validation: ${decision.outstandingValidations.join('; ')}.`);
     if (decision.acceptedRisks.length) parts.push(`Accepted risks (approved waivers): ${decision.acceptedRisks.join('; ')}.`);
     parts.push(
-      `Failure triage: ${categoryCounts.knownOpenDefects} known open defect(s), ${categoryCounts.newWithJira} new failure(s) matched to existing Jira defects, ` +
+      `Failure triage: ${knownOpenDefectCount(categoryCounts)} known open Jira defect(s), ` +
         `${categoryCounts.newWithoutJira} new failure(s) without Jira (${categoryCounts.potentialGenuineDefects} probable genuine defect(s), ` +
         `${categoryCounts.automationOrFlaky} automation/flaky, ${categoryCounts.environment} environment, ${categoryCounts.testData} test data, ${categoryCounts.inconclusive} inconclusive).`,
     );

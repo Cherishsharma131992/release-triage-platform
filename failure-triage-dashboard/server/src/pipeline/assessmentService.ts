@@ -218,7 +218,8 @@ export class AssessmentService {
           },
           candidates,
         );
-        category = jira ? 'NEW_WITH_JIRA' : 'NEW_NO_JIRA';
+        // A failure that matches an open Jira defect is a known open defect, whether or not an earlier run linked it.
+        category = jira ? 'KNOWN_OPEN_DEFECT' : 'NEW_NO_JIRA';
       }
 
       const analysisInput: FailureAnalysisInput = {
@@ -367,7 +368,6 @@ export class AssessmentService {
     const cls = (c: string[]) => unlinked.filter((f) => c.includes(f.finalAnalysis.classification)).length;
     return {
       knownOpenDefects: failures.filter((f) => f.category === 'KNOWN_OPEN_DEFECT').length,
-      newWithJira: failures.filter((f) => f.category === 'NEW_WITH_JIRA').length,
       newWithoutJira: unlinked.length,
       potentialGenuineDefects: failures.filter((f) => f.potentialGenuineDefect).length,
       automationOrFlaky: cls(['AUTOMATION_SCRIPT', 'FLAKY', 'TIMING_SYNC']),

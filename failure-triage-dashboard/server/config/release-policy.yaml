@@ -8,6 +8,10 @@ policy:
 
 thresholds:
   minPassRate: 90              # % of executed (non-skipped) tests that must pass
+  # Pass rate used by REL-001 and the risk penalty:
+  #   after-revalidation - failures that passed on their Playwright MCP re-run count as passed
+  #   automation-run     - the raw automation result
+  passRateBasis: after-revalidation
   maxRiskScore: 60             # 0-100, above this the release is NO_GO
   minConfidenceForCritical: 0.5 # AI confidence required on business-critical failures
 

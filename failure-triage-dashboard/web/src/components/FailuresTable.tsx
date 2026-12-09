@@ -1,14 +1,15 @@
-import { canReportBug, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
+import { canReportBug, displayCategory, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
   const c = f.finalAnalysis.classification;
+  const category = displayCategory(f.category);
   switch (filter) {
     case 'ALL': return true;
     case 'GENUINE': return f.potentialGenuineDefect;
-    case 'AUTOMATION_FLAKY': return f.category === 'NEW_NO_JIRA' && ['AUTOMATION_SCRIPT', 'FLAKY', 'TIMING_SYNC'].includes(c);
-    case 'ENVIRONMENT': case 'TEST_DATA': case 'INCONCLUSIVE': return f.category === 'NEW_NO_JIRA' && c === filter;
-    default: return f.category === filter;
+    case 'AUTOMATION_FLAKY': return category === 'NEW_NO_JIRA' && ['AUTOMATION_SCRIPT', 'FLAKY', 'TIMING_SYNC'].includes(c);
+    case 'ENVIRONMENT': case 'TEST_DATA': case 'INCONCLUSIVE': return category === 'NEW_NO_JIRA' && c === filter;
+    default: return category === filter;
   }
 };
 
@@ -78,7 +79,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport }: {
                 <div>{f.testName}{f.businessCritical && <span className="pill crit">business-critical</span>}</div>
                 <div className="muted small">{f.component} · {pretty(f.recurrence)}</div>
               </td>
-              <td><span className={`pill cat-${f.category}`}>{pretty(f.category)}</span></td>
+              <td><span className={`pill cat-${displayCategory(f.category)}`}>{pretty(displayCategory(f.category))}</span></td>
               <td>
                 <span className={`pill cls-${f.finalAnalysis.classification}`}>{pretty(f.finalAnalysis.classification)}</span>
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>

@@ -1,19 +1,23 @@
 import type { Assessment, ReleaseHealth } from '../api';
-import { healthAfterRevalidation } from '../../../contracts/health';
+import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
 
 export function HealthPanel({ a }: { a: Assessment }) {
   const after = healthAfterRevalidation(a);
+  const usesAfter = policyUsesAfterRerun(a);
+  const used = ' · used by release policy';
   return (
     <section className="card">
       <h3>Release health</h3>
-      <HealthBlock title="Automation run (before Playwright MCP)" h={a.health} testId="health-before" />
-      <HealthBlock title="After Playwright MCP re-runs" h={after.health} testId="health-after" />
+      <HealthBlock title={`Automation run (before Playwright MCP)${usesAfter ? '' : used}`} h={a.health} testId="health-before" />
+      <HealthBlock title={`After Playwright MCP re-runs${usesAfter ? used : ''}`} h={after.health} testId="health-after" />
       <p className="muted small" data-testid="health-after-note">
         {after.rerun === 0
           ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
           : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ` +
             `${after.rerun - after.recovered} still failing.`}{' '}
-        The release policy's pass-rate rule uses the automation run.
+        {usesAfter
+          ? 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.'
+          : "The release policy's pass-rate rule uses the automation run."}
       </p>
       <p className="muted small">
         {a.execution.triggeredBy} · {a.execution.ciJobUrl && <a href={a.execution.ciJobUrl} target="_blank" rel="noreferrer">CI run</a>}

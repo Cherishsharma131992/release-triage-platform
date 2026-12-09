@@ -1,5 +1,5 @@
-import type { Assessment, FailureRecord, ReleaseHealth } from '../../../contracts/domain';
-import { healthAfterRevalidation } from '../../../contracts/health';
+import { displayCategory, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
+import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
 const esc = (s: unknown) =>
@@ -104,15 +104,19 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   <table>
     <thead><tr><th></th><th>Total</th><th>Passed</th><th>Failed</th><th>Broken</th><th>Skipped</th><th>Pass rate</th></tr></thead>
     <tbody>
-      ${healthRow('Automation run (before Playwright MCP)', a.health)}
-      ${healthRow('After Playwright MCP re-runs', after.health)}
+      ${healthRow(`Automation run (before Playwright MCP)${policyUsesAfterRerun(a) ? '' : ' · used by release policy'}`, a.health)}
+      ${healthRow(`After Playwright MCP re-runs${policyUsesAfterRerun(a) ? ' · used by release policy' : ''}`, after.health)}
     </tbody>
   </table>
   <p class="muted small">${
     after.rerun === 0
       ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
       : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ${after.rerun - after.recovered} still failing.`
-  } The release policy's pass-rate rule uses the automation run.</p>
+  } ${
+    policyUsesAfterRerun(a)
+      ? 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.'
+      : "The release policy's pass-rate rule uses the automation run."
+  }</p>
 
   <div class="cols keep" style="grid-template-columns: 1.3fr 1fr">
     <div>
@@ -127,8 +131,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
     <div>
       <h2>Failure classification</h2>
       <table class="kv"><tbody>
-        <tr><th>Known open defects</th><td>${c.knownOpenDefects}</td></tr>
-        <tr><th>New, with Jira</th><td>${c.newWithJira}</td></tr>
+        <tr><th>Known open Jira defects</th><td>${knownOpenDefectCount(c)}</td></tr>
         <tr><th>New, no Jira</th><td>${c.newWithoutJira}</td></tr>
         <tr><th>Potential genuine defects</th><td><b>${c.potentialGenuineDefects}</b></td></tr>
         <tr><th>Automation / flaky</th><td>${c.automationOrFlaky}</td></tr>
@@ -158,7 +161,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
       .map(
         (f) => `<tr>
         <td><span class="mono">${esc(f.testCaseKey ?? '')}</span><div>${esc(f.testName)}${f.businessCritical ? ' <span class="pill impact-HIGH">business-critical</span>' : ''}</div><div class="muted small">${esc(f.component)} · ${pretty(f.recurrence)}</div></td>
-        <td>${pretty(f.category)}</td>
+        <td>${pretty(displayCategory(f.category))}</td>
         <td>${pretty(f.finalAnalysis.classification)}<div class="muted small">confidence ${pct(f.finalAnalysis.confidence)}</div></td>
         <td class="small">${jiraCell(f)}</td>
         <td>${pretty(f.validation.status)}</td>

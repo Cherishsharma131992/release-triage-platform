@@ -31,7 +31,7 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .fail-NO_GO{background:#fee2e2;color:#991b1b}.fail-HOLD{background:#fef3c7;color:#92400e}.crit{background:#fde68a;color:#78350f}
 .impact-BLOCKING{background:#dc2626;color:#fff}.impact-HIGH{background:#fee2e2;color:#991b1b}.impact-MEDIUM{background:#fef3c7;color:#92400e}.impact-LOW{background:#e2e8f0}
 .cls-APPLICATION_DEFECT{background:#fee2e2;color:#991b1b}.cls-AUTOMATION_SCRIPT,.cls-FLAKY,.cls-TIMING_SYNC{background:#fef3c7;color:#92400e}.cls-ENVIRONMENT{background:#ede9fe;color:#5b21b6}.cls-TEST_DATA{background:#ccfbf1;color:#115e59}
-.cat-KNOWN_OPEN_DEFECT,.cat-NEW_WITH_JIRA{background:#dbeafe;color:#1e40af}
+.cat-KNOWN_OPEN_DEFECT{background:#dbeafe;color:#1e40af}
 .classgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}@media(max-width:1200px){.classgrid{grid-template-columns:repeat(4,1fr)}}
 .classcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid var(--line);border-top:4px solid;border-radius:8px;background:#fff;padding:10px;cursor:pointer;text-align:left;font:inherit}
 .classcard.active{box-shadow:0 0 0 2px var(--blue)}.classval{font-size:24px;font-weight:700}.classlabel{font-size:12px;color:var(--muted)}

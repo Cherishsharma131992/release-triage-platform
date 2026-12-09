@@ -6,6 +6,11 @@ business-critical failures block, whether open critical defects block,
 whether a valid waiver can lift a defect, confidence floors, and how many
 re-run attempts to make.
 
+`thresholds.passRateBasis` chooses which pass rate the pass-rate rule
+(REL-001) and the risk penalty use: `after-revalidation` (default; failures
+that passed on their Playwright MCP re-run count as passed) or
+`automation-run` (the raw automation result).
+
 **Why it exists:** The go/no-go logic lives here as data, not buried in code
 — release managers can read and change the rules without touching the
 engine. Its version and hash are stored with every decision.

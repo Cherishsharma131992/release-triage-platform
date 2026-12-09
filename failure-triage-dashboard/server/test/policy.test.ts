@@ -40,7 +40,7 @@ describe('policy engine decision summary', () => {
     expect(decision.decision).toBe('NO_GO');
     expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-001', 'REL-003', 'REL-004', 'REL-005']);
     expect(decision.blockers).toEqual([
-      'Pass rate 80% vs. required 90%.',
+      'Pass rate 80% after Playwright MCP re-runs vs. required 90%.',
       'C76 German VAT on Office Chair — reproduced via Playwright MCP, no Jira defect',
       'C77 German VAT on a multi-item cart — reproduced via Playwright MCP, no Jira defect',
       expect.stringMatching(/^Risk score \d+(\.\d+)? vs\. maximum 60\.$/),
@@ -50,5 +50,48 @@ describe('policy engine decision summary', () => {
       'C76 German VAT on Office Chair (Checkout)',
       'C77 German VAT on a multi-item cart (Checkout)',
     ]);
+  });
+});
+
+describe('pass rate after Playwright MCP re-runs', () => {
+  const policyText = fs.readFileSync(POLICY_PATH, 'utf8');
+  // C54: timed out in automation (800 ms), passed on all Playwright MCP re-runs.
+  const timeout = {
+    id: 'f1', resultId: 'f1', testCaseKey: 'C54', testName: 'Recommendations load', component: 'Catalog', businessCritical: false, testPriority: 'Normal',
+    status: 'failed', category: 'NEW_NO_JIRA', jira: null, waiver: null,
+    finalAnalysis: { classification: 'TIMING_SYNC', confidence: 0.8 },
+    validation: { status: 'NOT_REPRODUCED', summary: 'passed 3/3', attempts: [{ status: 'passed' }, { status: 'passed' }, { status: 'passed' }] },
+  } as unknown as FailureRecord;
+  const ctx = {
+    release: '1.0.0',
+    health: { total: 1, passed: 0, failed: 1, broken: 0, skipped: 0, executed: 1, passRate: 0 },
+    failures: [timeout],
+    integrations: [],
+  };
+
+  it('is GO when the only failure passed on its re-run (default policy)', () => {
+    const { decision } = evaluatePolicy(parsePolicy(policyText), ctx);
+    expect(decision.decision).toBe('GO');
+    expect(decision.passRate).toBe(100);
+    expect(decision.passRateBasis).toBe('AFTER_REVALIDATION');
+    expect(decision.riskScore).toBe(3); // timing-sync weight only, no pass-rate penalty
+    expect(decision.criteria.find((c) => c.ruleId === 'REL-001')!.details).toBe(
+      'Pass rate 100% after Playwright MCP re-runs (automation run 0%; 1 failure(s) passed on re-run) vs. required 90%.',
+    );
+  });
+
+  it('still judges reproduced failures as failed', () => {
+    const reproduced = { ...timeout, validation: { ...timeout.validation, status: 'REPRODUCED' } } as FailureRecord;
+    const { decision } = evaluatePolicy(parsePolicy(policyText), { ...ctx, failures: [reproduced] });
+    expect(decision.passRate).toBe(0);
+    expect(decision.decision).toBe('NO_GO');
+  });
+
+  it('can be switched back to the automation-run pass rate', () => {
+    const policy = parsePolicy(policyText.replace('passRateBasis: after-revalidation', 'passRateBasis: automation-run'));
+    const { decision } = evaluatePolicy(policy, ctx);
+    expect(decision.decision).toBe('NO_GO');
+    expect(decision.passRateBasis).toBe('AUTOMATION_RUN');
+    expect(decision.blockers[0]).toBe('Pass rate 0% (automation run) vs. required 90%.');
   });
 });

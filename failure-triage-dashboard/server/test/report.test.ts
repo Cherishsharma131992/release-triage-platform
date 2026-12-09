@@ -32,6 +32,17 @@ describe('PDF report', () => {
     expect(reportFileName(a)).toBe('release-2.14.0-build-2.14.0-rc.3-NO-GO.pdf');
   });
 
+  it('counts "new with Jira" failures of older assessments as known open defects', async () => {
+    const { a } = await setup();
+    const known = a.categoryCounts.knownOpenDefects;
+    const f = a.failures.find((x) => x.category === 'KNOWN_OPEN_DEFECT')!;
+    f.category = 'NEW_WITH_JIRA';
+    a.categoryCounts = { ...a.categoryCounts, knownOpenDefects: known - 1, newWithJira: 1 };
+    const html = renderReportHtml(a);
+    expect(html).toContain(`<tr><th>Known open Jira defects</th><td>${known}</td></tr>`);
+    expect(html).not.toMatch(/New with jira|New, with Jira/);
+  });
+
   it('escapes text from test results', async () => {
     const { a } = await setup();
     a.failures[0].testName = '<script>alert(1)</script>';
