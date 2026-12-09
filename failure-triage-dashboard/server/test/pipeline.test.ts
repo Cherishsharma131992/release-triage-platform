@@ -26,7 +26,9 @@ describe('end-to-end triage pipeline', () => {
     expect(f['SHOP-T205'].category).toBe('KNOWN_OPEN_DEFECT');
     expect(f['SHOP-T205'].waiver?.id).toBe('WVR-0001');
     expect(f['SHOP-T301'].category).toBe('KNOWN_OPEN_DEFECT');
-    expect(f['SHOP-T402'].category).toBe('NEW_WITH_JIRA');
+    expect(f['SHOP-T402'].category).toBe('KNOWN_OPEN_DEFECT'); // matched to SHOP-1301 on first sighting
+    expect(a.categoryCounts.knownOpenDefects).toBe(3);
+    expect(a.categoryCounts).not.toHaveProperty('newWithJira');
     expect(f['SHOP-T402'].jira?.issue.key).toBe('SHOP-1301');
     expect(f['SHOP-T405'].validation.status).toBe('REPRODUCED');
     expect(f['SHOP-T405'].finalAnalysis.classification).toBe('APPLICATION_DEFECT');

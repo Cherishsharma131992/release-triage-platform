@@ -1,4 +1,4 @@
-import { api, canReportBug, pct, pretty, type Attachment, type FailureRecord } from '../api';
+import { api, canReportBug, displayCategory, pct, pretty, type Attachment, type FailureRecord } from '../api';
 
 function Evidence({ items }: { items: Attachment[] }) {
   if (!items.length) return <p className="muted small">No attachments.</p>;
@@ -28,7 +28,7 @@ export function FailureDrawer({ f, onClose, onReport }: { f: FailureRecord; onCl
             <div className="mono small">{f.testCaseKey} · {f.component}</div>
             <h2>{f.testName}</h2>
             <div className="pills">
-              <span className={`pill cat-${f.category}`}>{pretty(f.category)}</span>
+              <span className={`pill cat-${displayCategory(f.category)}`}>{pretty(displayCategory(f.category))}</span>
               <span className={`pill cls-${ai.classification}`}>{pretty(ai.classification)} · {pct(ai.confidence)}</span>
               <span className={`pill impact-${f.releaseImpact}`}>Impact: {pretty(f.releaseImpact)}</span>
               {f.businessCritical && <span className="pill crit">business-critical</span>}

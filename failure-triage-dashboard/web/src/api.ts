@@ -13,7 +13,7 @@ import type {
 } from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
-export { ASSESSMENT_STEPS } from '../../contracts/domain';
+export { ASSESSMENT_STEPS, displayCategory, knownOpenDefectCount } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {

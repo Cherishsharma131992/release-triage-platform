@@ -1,4 +1,4 @@
-import type { Assessment, FailureRecord, ReleaseHealth } from '../../../contracts/domain';
+import { displayCategory, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
@@ -127,8 +127,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
     <div>
       <h2>Failure classification</h2>
       <table class="kv"><tbody>
-        <tr><th>Known open defects</th><td>${c.knownOpenDefects}</td></tr>
-        <tr><th>New, with Jira</th><td>${c.newWithJira}</td></tr>
+        <tr><th>Known open Jira defects</th><td>${knownOpenDefectCount(c)}</td></tr>
         <tr><th>New, no Jira</th><td>${c.newWithoutJira}</td></tr>
         <tr><th>Potential genuine defects</th><td><b>${c.potentialGenuineDefects}</b></td></tr>
         <tr><th>Automation / flaky</th><td>${c.automationOrFlaky}</td></tr>
@@ -158,7 +157,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
       .map(
         (f) => `<tr>
         <td><span class="mono">${esc(f.testCaseKey ?? '')}</span><div>${esc(f.testName)}${f.businessCritical ? ' <span class="pill impact-HIGH">business-critical</span>' : ''}</div><div class="muted small">${esc(f.component)} · ${pretty(f.recurrence)}</div></td>
-        <td>${pretty(f.category)}</td>
+        <td>${pretty(displayCategory(f.category))}</td>
         <td>${pretty(f.finalAnalysis.classification)}<div class="muted small">confidence ${pct(f.finalAnalysis.confidence)}</div></td>
         <td class="small">${jiraCell(f)}</td>
         <td>${pretty(f.validation.status)}</td>

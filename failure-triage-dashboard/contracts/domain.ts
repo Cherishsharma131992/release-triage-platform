@@ -94,7 +94,17 @@ export interface Waiver {
   justification: string;
 }
 
+/**
+ * KNOWN_OPEN_DEFECT: the failure matches an open Jira defect (earlier link, test case label or text match).
+ * NEW_WITH_JIRA is no longer produced; it only appears in assessments saved before it was merged into KNOWN_OPEN_DEFECT.
+ */
 export type FailureCategory = 'KNOWN_OPEN_DEFECT' | 'NEW_WITH_JIRA' | 'NEW_NO_JIRA';
+
+/** Category as shown today: older assessments' NEW_WITH_JIRA counts as a known open defect. */
+export const displayCategory = (c: FailureCategory): Exclude<FailureCategory, 'NEW_WITH_JIRA'> => (c === 'NEW_WITH_JIRA' ? 'KNOWN_OPEN_DEFECT' : c);
+
+/** Known open defects, including NEW_WITH_JIRA failures of assessments saved before the categories were merged. */
+export const knownOpenDefectCount = (c: CategoryCounts): number => c.knownOpenDefects + (c.newWithJira ?? 0);
 
 export type FailureClassification =
   | 'APPLICATION_DEFECT'
@@ -310,7 +320,8 @@ export interface ReleaseHealth {
 
 export interface CategoryCounts {
   knownOpenDefects: number;
-  newWithJira: number;
+  /** Only in assessments saved before "new with Jira" was merged into known open defects. */
+  newWithJira?: number;
   newWithoutJira: number;
   potentialGenuineDefects: number;
   automationOrFlaky: number;

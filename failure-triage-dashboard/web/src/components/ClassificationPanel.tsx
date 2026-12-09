@@ -1,9 +1,8 @@
-import type { Assessment } from '../api';
+import { knownOpenDefectCount, type Assessment } from '../api';
 
 export type FailureFilter =
   | 'ALL'
   | 'KNOWN_OPEN_DEFECT'
-  | 'NEW_WITH_JIRA'
   | 'NEW_NO_JIRA'
   | 'GENUINE'
   | 'AUTOMATION_FLAKY'
@@ -14,8 +13,7 @@ export type FailureFilter =
 export function ClassificationPanel({ a, filter, onFilter }: { a: Assessment; filter: FailureFilter; onFilter: (f: FailureFilter) => void }) {
   const c = a.categoryCounts;
   const cards: Array<{ key: FailureFilter; label: string; value: number; tone: string }> = [
-    { key: 'KNOWN_OPEN_DEFECT', label: 'Known open Jira defects', value: c.knownOpenDefects, tone: 'blue' },
-    { key: 'NEW_WITH_JIRA', label: 'New failures with existing Jira', value: c.newWithJira, tone: 'blue' },
+    { key: 'KNOWN_OPEN_DEFECT', label: 'Known open Jira defects', value: knownOpenDefectCount(c), tone: 'blue' },
     { key: 'NEW_NO_JIRA', label: 'New failures without Jira', value: c.newWithoutJira, tone: 'slate' },
     { key: 'GENUINE', label: 'Potential genuine app defects', value: c.potentialGenuineDefects, tone: 'red' },
     { key: 'AUTOMATION_FLAKY', label: 'Automation / flaky / timing', value: c.automationOrFlaky, tone: 'amber' },
