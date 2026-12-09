@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { api, pretty, type Assessment, type DefectSummary } from '../api';
+import { api, ApiError, pretty, type Assessment, type DefectSummary } from '../api';
+
+/** Same minimum as the server (WAIVER_MIN_JUSTIFICATION). */
+const MIN_JUSTIFICATION = 10;
 
 export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdded: () => void }) {
   const [target, setTarget] = useState<DefectSummary | null>(null);
@@ -55,15 +58,31 @@ function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummar
   const [approverRole, setApproverRole] = useState('');
   const [justification, setJustification] = useState('');
   const [expiresAt, setExpiresAt] = useState(new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10));
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<{ message: string; details: string[] } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  // Same rules as the server, shown before saving.
+  const problems = [
+    !approvedBy.trim() && 'Enter who approved the waiver.',
+    !approverRole.trim() && 'Enter the approver role.',
+    justification.trim().length < MIN_JUSTIFICATION &&
+      `Justification needs at least ${MIN_JUSTIFICATION} characters (${justification.trim().length}/${MIN_JUSTIFICATION}).`,
+    (!expiresAt || expiresAt < today) && 'Expiry date must be today or later.',
+  ].filter((p): p is string => !!p);
   const save = async () => {
+    if (problems.length || saving) return;
+    setSaving(true);
+    setErr(null);
     try {
       await api.addWaiver({ jiraKey: d.issue.key, release: a.execution.release, approvedBy, approverRole, justification, expiresAt: `${expiresAt}T23:59:59Z` });
       onSaved();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr({ message: (e as Error).message, details: e instanceof ApiError ? e.details : [] });
+    } finally {
+      setSaving(false);
     }
   };
+  const short = justification.trim().length < MIN_JUSTIFICATION;
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -71,12 +90,26 @@ function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummar
         <p className="muted small">{d.issue.summary} · release {a.execution.release}</p>
         <label>Approved by<input value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} /></label>
         <label>Approver role<input value={approverRole} onChange={(e) => setApproverRole(e.target.value)} placeholder="e.g. VP Product" /></label>
-        <label>Justification<textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={3} /></label>
-        <label>Expires<input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></label>
-        {err && <div className="error">{err}</div>}
+        <label>
+          Justification
+          <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={3}
+            placeholder="Why the business accepts this defect for the release" data-testid="waiver-justification" />
+          <span className={`hint ${short && justification ? 'warn-text' : ''}`} data-testid="waiver-justification-hint">
+            {short ? `At least ${MIN_JUSTIFICATION} characters (${justification.trim().length}/${MIN_JUSTIFICATION})` : 'OK'}
+          </span>
+        </label>
+        <label>Expires<input type="date" min={today} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></label>
+        {err && (
+          <div className="error" data-testid="waiver-error">
+            {err.message}
+            {err.details.length > 1 && <ul>{err.details.map((x) => <li key={x}>{x}</li>)}</ul>}
+          </div>
+        )}
         <div className="modal-actions">
           <button className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn" onClick={save}>Save &amp; re-assess</button>
+          <button className="btn" onClick={save} disabled={problems.length > 0 || saving} title={problems.join(' ')} data-testid="waiver-save">
+            {saving ? 'Saving…' : 'Save & re-assess'}
+          </button>
         </div>
       </div>
     </div>

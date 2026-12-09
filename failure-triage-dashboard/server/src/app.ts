@@ -24,14 +24,25 @@ export interface AppDeps {
   renderPdf?: (html: string) => Promise<Buffer>;
 }
 
+export const WAIVER_MIN_JUSTIFICATION = 10;
+
 const WaiverInput = z.object({
-  jiraKey: z.string().min(1),
-  release: z.string().min(1),
-  approvedBy: z.string().min(1),
-  approverRole: z.string().min(1),
-  justification: z.string().min(10),
-  expiresAt: z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'invalid date'),
+  jiraKey: z.string().trim().min(1, 'Jira key is required'),
+  release: z.string().trim().min(1, 'Release is required'),
+  approvedBy: z.string().trim().min(1, 'Approved by is required'),
+  approverRole: z.string().trim().min(1, 'Approver role is required'),
+  justification: z
+    .string()
+    .trim()
+    .min(WAIVER_MIN_JUSTIFICATION, `Justification must be at least ${WAIVER_MIN_JUSTIFICATION} characters (why the business accepts this defect for the release)`),
+  expiresAt: z
+    .string()
+    .refine((s) => !Number.isNaN(Date.parse(s)), 'Expiry date is not a valid date')
+    .refine((s) => Number.isNaN(Date.parse(s)) || Date.parse(s) > Date.now(), 'Expiry date must be in the future'),
 });
+
+/** Readable validation messages, e.g. "Justification must be at least 10 characters …". */
+const zodDetails = (err: z.ZodError) => err.issues.map((i) => i.message);
 
 const ExecutionInput = z.object({ executionId: z.string().min(1) });
 
@@ -187,7 +198,10 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   }
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof z.ZodError) return res.status(400).json({ error: 'Validation failed', issues: err.issues });
+    if (err instanceof z.ZodError) {
+      const details = zodDetails(err);
+      return res.status(400).json({ error: details.length === 1 ? details[0] : 'Validation failed', details, issues: err.issues });
+    }
     if (err instanceof UploadError) return res.status(400).json({ error: err.message, details: err.details });
     if (err instanceof BugReportError) return res.status(err.status).json({ error: err.message });
     if (err instanceof PdfUnavailableError) return res.status(503).json({ error: err.message });
