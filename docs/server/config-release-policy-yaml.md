@@ -11,6 +11,10 @@ re-run attempts to make.
 that passed on their Playwright MCP re-run count as passed) or
 `automation-run` (the raw automation result).
 
+`thresholds.waivedFailuresCountAsPassed` (default `true`): failures whose
+Jira defect has an approved business waiver count as passed in that pass
+rate, because the business has accepted the risk.
+
 **Why it exists:** The go/no-go logic lives here as data, not buried in code
 — release managers can read and change the rules without touching the
 engine. Its version and hash are stored with every decision.

@@ -1,5 +1,5 @@
 import type { Assessment, ReleaseHealth } from '../api';
-import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
+import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 
 export function HealthPanel({ a }: { a: Assessment }) {
   const after = healthAfterRevalidation(a);
@@ -15,9 +15,7 @@ export function HealthPanel({ a }: { a: Assessment }) {
           ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
           : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ` +
             `${after.rerun - after.recovered} still failing.`}{' '}
-        {usesAfter
-          ? 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.'
-          : "The release policy's pass-rate rule uses the automation run."}
+        {policyPassRateNote(a)}
       </p>
       <p className="muted small">
         {a.execution.triggeredBy} · {a.execution.ciJobUrl && <a href={a.execution.ciJobUrl} target="_blank" rel="noreferrer">CI run</a>}

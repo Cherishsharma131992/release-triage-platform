@@ -1,5 +1,5 @@
 import { displayCategory, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
-import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
+import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
 const esc = (s: unknown) =>
@@ -112,11 +112,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
     after.rerun === 0
       ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
       : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ${after.rerun - after.recovered} still failing.`
-  } ${
-    policyUsesAfterRerun(a)
-      ? 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.'
-      : "The release policy's pass-rate rule uses the automation run."
-  }</p>
+  } ${esc(policyPassRateNote(a))}</p>
 
   <div class="cols keep" style="grid-template-columns: 1.3fr 1fr">
     <div>

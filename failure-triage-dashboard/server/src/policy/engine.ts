@@ -82,17 +82,39 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   // Pass rate the policy judges: by default the one after the Playwright MCP re-runs (failures that passed on re-run count as passed).
   const afterRerun = healthAfterRerun(ctx.health, ctx.failures);
   const basis: PassRateBasis = policy.thresholds.passRateBasis === 'automation-run' ? 'AUTOMATION_RUN' : 'AFTER_REVALIDATION';
-  const passRate = basis === 'AUTOMATION_RUN' ? ctx.health.passRate : afterRerun.health.passRate;
-  const passRateText =
-    basis === 'AUTOMATION_RUN'
-      ? `Pass rate ${passRate}% (automation run)`
-      : afterRerun.recovered
-        ? `Pass rate ${passRate}% after Playwright MCP re-runs (automation run ${ctx.health.passRate}%; ${afterRerun.recovered} failure(s) passed on re-run)`
-        : `Pass rate ${passRate}% after Playwright MCP re-runs`;
+  const baseHealth = basis === 'AUTOMATION_RUN' ? ctx.health : afterRerun.health;
+  // Failures whose defect has an approved business waiver are accepted risk: by default they count as passed too.
+  const recoveredOnRerun = (f: FailureRecord) =>
+    basis === 'AFTER_REVALIDATION' && (f.validation.attempts?.length ?? 0) > 0 && f.validation.status === 'NOT_REPRODUCED';
+  const waivedCounted = policy.thresholds.waivedFailuresCountAsPassed
+    ? ctx.failures.filter((f) => f.waiver && (f.status === 'failed' || f.status === 'broken') && !recoveredOnRerun(f)).length
+    : 0;
+  const passRate = waivedCounted && baseHealth.executed
+    ? Math.round(((baseHealth.passed + waivedCounted) / baseHealth.executed) * 1000) / 10
+    : baseHealth.passRate;
+  const adjustments = [
+    basis === 'AFTER_REVALIDATION' && afterRerun.recovered ? `${afterRerun.recovered} failure(s) passed on re-run` : null,
+    waivedCounted ? `${waivedCounted} waived failure(s) counted as passed` : null,
+  ].filter(Boolean);
+  const basisText = basis === 'AUTOMATION_RUN'
+    ? waivedCounted ? 'automation run with waivers' : 'automation run'
+    : waivedCounted ? 'after Playwright MCP re-runs and waivers' : 'after Playwright MCP re-runs';
+  const passRateText = adjustments.length
+    ? `Pass rate ${passRate}% ${basisText} (automation run ${ctx.health.passRate}%; ${adjustments.join('; ')})`
+    : basis === 'AUTOMATION_RUN' ? `Pass rate ${passRate}% (automation run)` : `Pass rate ${passRate}% after Playwright MCP re-runs`;
   riskScore += Math.max(0, policy.thresholds.minPassRate - passRate) * policy.risk.passRatePenaltyPerPoint;
   riskScore = round(Math.min(100, riskScore), 1);
   const riskLevel: RiskLevel =
     riskScore < policy.risk.levels.low ? 'LOW' : riskScore < policy.risk.levels.medium ? 'MEDIUM' : riskScore < policy.risk.levels.high ? 'HIGH' : 'CRITICAL';
+
+  /** One failure per open blocking defect without an approved waiver. */
+  const unwaivedBlockingDefects = () => {
+    const hits = ctx.failures.filter((f) => {
+      const d = openDefect(f);
+      return d && isBlocking(d) && !f.waiver;
+    });
+    return [...new Map(hits.map((f) => [f.jira!.issue.key, f])).values()];
+  };
 
   const inScope = (f: FailureRecord) => policy.validation.inconclusiveScope === 'all' || f.businessCritical;
 
@@ -105,11 +127,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       evidence: [],
     }),
     'no-unwaived-blocking-defects': () => {
-      const hits = ctx.failures.filter((f) => {
-        const d = openDefect(f);
-        return d && isBlocking(d) && !f.waiver;
-      });
-      const defects = [...new Map(hits.map((f) => [f.jira!.issue.key, f])).values()];
+      const defects = unwaivedBlockingDefects();
       return {
         passed: defects.length === 0,
         details: defects.length ? `${defects.length} unwaived blocking defect(s).` : 'No unwaived blocking defects.',
@@ -244,9 +262,14 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       riskLevel,
       passRate,
       passRateBasis: basis,
+      waivedCountedAsPassed: waivedCounted,
       criteria,
       blockers: summarize('NO_GO'),
-      outstandingValidations: summarize('HOLD'),
+      // HOLD-rule findings, plus blocking defects that are waiting for a business waiver (they are also release blockers).
+      outstandingValidations: unique([
+        ...summarize('HOLD'),
+        ...unwaivedBlockingDefects().map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]: needs a business waiver or a fix`),
+      ]),
       acceptedRisks: unique(
         ctx.failures
           .filter((f) => f.waiver && f.jira)

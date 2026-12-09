@@ -95,3 +95,51 @@ describe('pass rate after Playwright MCP re-runs', () => {
     expect(decision.blockers[0]).toBe('Pass rate 0% (automation run) vs. required 90%.');
   });
 });
+
+describe('waived defects', () => {
+  const policyText = fs.readFileSync(POLICY_PATH, 'utf8');
+  // C76 / C77: business-critical German VAT failures, each reported as a Blocker bug in Jira (known open defect, not re-run).
+  const known = (id: string, key: string, jiraKey: string, waived: boolean) =>
+    ({
+      id, resultId: id, testCaseKey: key, testName: `German VAT ${key}`, component: 'Checkout', businessCritical: true, testPriority: 'Critical',
+      status: 'failed', category: 'KNOWN_OPEN_DEFECT', waiver: waived ? { id: `W-${jiraKey}`, approvedBy: 'cherish', approverRole: 'VP', expiresAt: '2027-03-09T23:59:59Z' } : null,
+      jira: { issue: { key: jiraKey, summary: `VAT wrong (${key})`, severity: 'Blocker', priority: 'Highest', status: 'To Do', statusCategory: 'To Do' } },
+      finalAnalysis: { classification: 'APPLICATION_DEFECT', confidence: 0.92 },
+      validation: { status: 'NOT_REQUIRED', summary: 'tracked in Jira', attempts: [] },
+    }) as unknown as FailureRecord;
+  const ctx = (waived: boolean) => ({
+    release: '1.0.0',
+    health: { total: 10, passed: 8, failed: 2, broken: 0, skipped: 0, executed: 10, passRate: 80 },
+    failures: [known('f1', 'C76', 'SCRUM-8', waived), known('f2', 'C77', 'SCRUM-9', waived)],
+    integrations: [],
+  });
+
+  it('counts failures with an approved waiver as passed, so a fully waived run is GO', () => {
+    const { decision } = evaluatePolicy(parsePolicy(policyText), ctx(true));
+    expect(decision.criteria.find((c) => c.ruleId === 'REL-001')).toMatchObject({
+      passed: true,
+      details: 'Pass rate 100% after Playwright MCP re-runs and waivers (automation run 80%; 2 waived failure(s) counted as passed) vs. required 90%.',
+    });
+    expect(decision.passRate).toBe(100);
+    expect(decision.waivedCountedAsPassed).toBe(2);
+    expect(decision.decision).toBe('GO');
+    expect(decision.acceptedRisks).toHaveLength(2);
+  });
+
+  it('keeps waived failures as failed when the policy says so', () => {
+    const policy = parsePolicy(policyText.replace('waivedFailuresCountAsPassed: true', 'waivedFailuresCountAsPassed: false'));
+    const { decision } = evaluatePolicy(policy, ctx(true));
+    expect(decision.passRate).toBe(80);
+    expect(decision.decision).toBe('NO_GO');
+  });
+
+  it('lists an unwaived blocking defect as a blocker and as waiting for approval', () => {
+    const { decision } = evaluatePolicy(parsePolicy(policyText), ctx(false));
+    expect(decision.decision).toBe('NO_GO');
+    expect(decision.blockers).toContain('SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]');
+    expect(decision.outstandingValidations).toEqual([
+      'SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]: needs a business waiver or a fix',
+      'SCRUM-9 (Blocker/Highest, To Do) — VAT wrong (C77) [C77]: needs a business waiver or a fix',
+    ]);
+  });
+});

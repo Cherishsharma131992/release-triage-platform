@@ -13,6 +13,13 @@ counts as passed; reproduced, intermittent and not re-run failures stay
 failed. The decision records which pass rate it used
 (`passRate`, `passRateBasis`). Set `thresholds.passRateBasis:
 automation-run` in the policy to judge the raw automation run instead.
+Failures whose defect has an approved business waiver also count as passed
+(`waivedFailuresCountAsPassed`); the decision records how many
+(`waivedCountedAsPassed`).
+
+**Outstanding validation / approvals** lists the HOLD-rule findings plus
+every open blocking defect without a waiver ("needs a business waiver or a
+fix"); such a defect is also listed as a release blocker.
 
 **Crucially:** no AI output overrides this. The AI advises; the rulebook
 decides. Every criterion links to the evidence it used so the decision is

@@ -305,6 +305,8 @@ export interface ReleaseDecision {
   /** Pass rate the policy used (absent in assessments saved before this was recorded: those used the automation run). */
   passRate?: number;
   passRateBasis?: PassRateBasis;
+  /** Failures with an approved waiver that the pass rate counted as passed. */
+  waivedCountedAsPassed?: number;
   criteria: CriterionResult[];
   blockers: string[];
   outstandingValidations: string[];
