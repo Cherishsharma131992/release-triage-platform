@@ -12,6 +12,8 @@ thresholds:
   #   after-revalidation - failures that passed on their Playwright MCP re-run count as passed
   #   automation-run     - the raw automation result
   passRateBasis: after-revalidation
+  # Failures whose Jira defect has an approved business waiver count as passed (accepted risk)
+  waivedFailuresCountAsPassed: true
   maxRiskScore: 60             # 0-100, above this the release is NO_GO
   minConfidenceForCritical: 0.5 # AI confidence required on business-critical failures
 

@@ -32,4 +32,17 @@ export function healthAfterRerun(h: ReleaseHealth, failures: Pick<FailureRecord,
 /** True when the release policy judged the after-MCP pass rate (assessments saved before this was recorded used the automation run). */
 export const policyUsesAfterRerun = (a: Assessment): boolean => a.decision.passRateBasis === 'AFTER_REVALIDATION';
 
-export const healthAfterRevalidation =(a: Assessment): HealthAfterRevalidation => healthAfterRerun(a.health, a.failures);
+/** One sentence on which pass rate the release criteria used, for the health card and the PDF. */
+export function policyPassRateNote(a: Assessment): string {
+  const d = a.decision;
+  if (!policyUsesAfterRerun(a)) {
+    return d.waivedCountedAsPassed
+      ? `The release policy's pass-rate rule uses the automation run, with ${d.waivedCountedAsPassed} waived failure(s) counted as passed: ${d.passRate}%.`
+      : "The release policy's pass-rate rule uses the automation run.";
+  }
+  return d.waivedCountedAsPassed
+    ? `The release criteria use the health after the Playwright MCP re-runs, with ${d.waivedCountedAsPassed} waived failure(s) (approved business waiver) also counted as passed: pass rate ${d.passRate}%.`
+    : 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.';
+}
+
+export const healthAfterRevalidation = (a: Assessment): HealthAfterRevalidation => healthAfterRerun(a.health, a.failures);

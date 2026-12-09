@@ -33,6 +33,8 @@ export const PolicySchema = z.object({
     minConfidenceForCritical: z.number().min(0).max(1),
     /** Which pass rate the pass-rate rule and the risk penalty use: after the Playwright MCP re-runs (default) or the raw automation run. */
     passRateBasis: z.enum(['after-revalidation', 'automation-run']).default('after-revalidation'),
+    /** Failures whose Jira defect has an approved business waiver count as passed in the pass rate (accepted risk). */
+    waivedFailuresCountAsPassed: z.boolean().default(true),
   }),
   blockingDefects: z.object({
     severities: z.array(severity),
