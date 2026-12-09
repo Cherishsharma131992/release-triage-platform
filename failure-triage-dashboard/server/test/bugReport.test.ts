@@ -85,6 +85,6 @@ describe('report bug in Jira', () => {
     const url = `/api/assessments/${a.id}/failures/${encodeURIComponent(failure('SHOP-T405').id)}`;
     const { draft } = (await request(app).get(`${url}/bug-draft`)).body;
     const res = await request(app).post(`${url}/bug`).send({ draft: { ...draft, summary: ' ' } }).expect(400);
-    expect(res.body.error).toBe('Validation failed');
+    expect(res.body.error).toBe('Summary must be at least 5 characters');
   });
 });

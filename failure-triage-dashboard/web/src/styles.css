@@ -82,3 +82,4 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .bug-evidence .thumb{width:160px}
 .bug-dialog .error{margin:0}.bug-done p{margin:0 0 8px}
 .warn-box{background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:8px 12px;border-radius:6px;margin-bottom:8px}
+.modal .hint.warn-text{color:var(--warn)}.modal .error{margin:0}.modal .error ul{margin:6px 0 0;padding-left:18px}
