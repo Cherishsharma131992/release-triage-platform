@@ -4,7 +4,7 @@ import { api, ApiError, pretty, type Assessment, type DefectSummary } from '../a
 /** Same minimum as the server (WAIVER_MIN_JUSTIFICATION). */
 const MIN_JUSTIFICATION = 10;
 
-export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdded: () => void }) {
+export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdded: (updated?: Assessment) => void }) {
   const [target, setTarget] = useState<DefectSummary | null>(null);
   return (
     <section className="card">
@@ -48,12 +48,12 @@ export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdde
           </tbody>
         </table>
       )}
-      {target && <WaiverForm a={a} d={target} onClose={() => setTarget(null)} onSaved={() => { setTarget(null); onWaiverAdded(); }} />}
+      {target && <WaiverForm a={a} d={target} onClose={() => setTarget(null)} onSaved={(updated) => { setTarget(null); onWaiverAdded(updated); }} />}
     </section>
   );
 }
 
-function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummary; onClose: () => void; onSaved: () => void }) {
+function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummary; onClose: () => void; onSaved: (updated?: Assessment) => void }) {
   const [approvedBy, setApprovedBy] = useState('');
   const [approverRole, setApproverRole] = useState('');
   const [justification, setJustification] = useState('');
@@ -74,8 +74,10 @@ function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummar
     setSaving(true);
     setErr(null);
     try {
-      await api.addWaiver({ jiraKey: d.issue.key, release: a.execution.release, approvedBy, approverRole, justification, expiresAt: `${expiresAt}T23:59:59Z` });
-      onSaved();
+      const saved = await api.addWaiver({
+        jiraKey: d.issue.key, release: a.execution.release, approvedBy, approverRole, justification, expiresAt: `${expiresAt}T23:59:59Z`, assessmentId: a.id,
+      });
+      onSaved(saved.assessment);
     } catch (e) {
       setErr({ message: (e as Error).message, details: e instanceof ApiError ? e.details : [] });
     } finally {
