@@ -71,7 +71,7 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
 
 export function createApp({ store, adapters, service, policy, uploads, webDist, renderPdf = htmlToPdf }: AppDeps): express.Express {
   const app = express();
-  const bugs = new BugReporter(store, () => adapters.defects);
+  const bugs = new BugReporter(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
 
   // Upload of Allure results from the dashboard: create → PUT each file (or a .zip) → complete.
   // Registered before express.json so result files (JSON) arrive as raw bytes.
@@ -179,12 +179,18 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
 
   app.get('/api/waivers', (_req, res) => res.json(store.listWaivers()));
 
-  app.post('/api/waivers', (req, res) => {
-    const input = WaiverInput.parse(req.body);
+  /**
+   * Records a business waiver. With `assessmentId`, that assessment is re-evaluated against the release policy
+   * (waivers and decision only; nothing is re-run through Playwright MCP) and returned as `assessment`.
+   */
+  app.post('/api/waivers', wrap(async (req, res) => {
+    const { assessmentId, ...input } = WaiverInput.extend({ assessmentId: z.string().optional() }).parse(req.body);
+    if (assessmentId && !store.getAssessment(assessmentId)) return res.status(404).json({ error: 'Assessment not found' });
     const waiver = { id: newId('WVR'), approvedAt: new Date().toISOString(), ...input };
     store.addWaiver(waiver);
-    res.status(201).json(waiver);
-  });
+    const assessment = assessmentId ? await service.reevaluate(assessmentId) : undefined;
+    res.status(201).json({ ...waiver, ...(assessment ? { assessment } : {}) });
+  }));
 
   app.get('/api/artifacts/:id', (req, res) => {
     const a = store.getArtifact(req.params.id);

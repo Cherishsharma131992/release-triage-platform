@@ -60,12 +60,13 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ executionId }),
     }).then((r) => json<Assessment>(r)),
-  addWaiver: (w: Omit<Waiver, 'id' | 'approvedAt'>) =>
+  /** Saves the waiver; with assessmentId the server re-applies the release policy (no Playwright MCP re-run) and returns the assessment. */
+  addWaiver: (w: Omit<Waiver, 'id' | 'approvedAt'> & { assessmentId?: string }) =>
     fetch('/api/waivers', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(w),
-    }).then((r) => json<Waiver>(r)),
+    }).then((r) => json<Waiver & { assessment?: Assessment }>(r)),
   artifactUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}`,
   /** Fetches the assessment's PDF report and saves it under the server's file name. */
   downloadReport: async (assessmentId: string) => {

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Assessment } from '../../contracts/domain';
 import { createApp } from '../src/app';
 import { canReportBug, errorHeadline } from '../src/pipeline/bugReport';
@@ -78,6 +78,30 @@ describe('report bug in Jira', () => {
     const nf = next.failures.find((x) => x.testCaseKey === 'SHOP-T405')!;
     expect(nf.category).not.toBe('NEW_NO_JIRA');
     expect(nf.jira?.issue.key).toBe(res.body.reported.key);
+  });
+
+  it('shows the reported bug under Defect information and re-applies the policy without a Playwright MCP re-run', async () => {
+    const { ctx, a, app, failure } = await setup();
+    const f = failure('SHOP-T405');
+    const url = `/api/assessments/${a.id}/failures/${encodeURIComponent(f.id)}`;
+    const { draft } = (await request(app).get(`${url}/bug-draft`)).body;
+    const rerun = vi.spyOn(ctx.adapters.revalidation, 'runTestCase');
+    const before = ctx.store.listAssessments().length;
+
+    const res = await request(app).post(`${url}/bug`).send({ draft: { ...draft, priority: 'Highest' }, attachEvidence: false }).expect(201);
+    const key = res.body.reported.key;
+    const updated = res.body.assessment as Assessment;
+
+    expect(rerun).not.toHaveBeenCalled();
+    expect(ctx.store.listAssessments()).toHaveLength(before); // updated in place, no new assessment
+    expect(updated.id).toBe(a.id);
+    const uf = updated.failures.find((x) => x.id === f.id)!;
+    expect(uf.category).toBe('KNOWN_OPEN_DEFECT');
+    expect(uf.jira?.issue.key).toBe(key);
+    expect(uf.validation).toEqual(f.validation); // the earlier Playwright MCP result is kept
+    expect(updated.defects.map((d) => d.issue.key)).toContain(key);
+    expect(updated.decision.outstandingValidations.join('\n')).toContain(key);
+    expect((ctx.store.getAssessment(a.id) as Assessment).defects.map((d) => d.issue.key)).toContain(key);
   });
 
   it('validates the reviewed form', async () => {

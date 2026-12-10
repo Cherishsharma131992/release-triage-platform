@@ -120,7 +120,12 @@ export class BugReportError extends Error {
 export class BugReporter {
   private readonly inFlight = new Set<string>();
 
-  constructor(private readonly store: Store, private readonly defects: () => DefectTrackerAdapter) {}
+  constructor(
+    private readonly store: Store,
+    private readonly defects: () => DefectTrackerAdapter,
+    /** Re-applies Jira links, waivers and the release policy to the stored assessment after `change`. */
+    private readonly reevaluate?: (assessmentId: string, change: (a: Assessment) => void) => Promise<Assessment>,
+  ) {}
 
   private tracker() {
     const t = this.defects();
@@ -169,11 +174,25 @@ export class BugReporter {
         reportedAt: new Date().toISOString(),
         attachments: created.attached,
       };
-      // Re-read so a concurrent save of the same assessment is not overwritten with stale data.
-      const fresh = this.find(assessmentId, failureId);
-      fresh.f.reportedDefect = reported;
-      this.store.saveAssessment(fresh.a);
-      return { reported, warning: created.warning ?? null, assessment: fresh.a };
+      // The failure is now tracked by the new issue: link it (as a re-run would) so it shows under Defect information,
+      // can be waived, and the release policy is re-applied right away (no new Playwright MCP run).
+      const link = (a: Assessment) => {
+        const target = a.failures.find((x) => x.id === failureId);
+        if (!target) throw new BugReportError('Failure not found', 404);
+        target.reportedDefect = reported;
+        target.category = 'KNOWN_OPEN_DEFECT';
+        target.jira = { issue: created.issue, score: 1, method: 'TEST_CASE_LINK', reasons: [`Reported from the dashboard as ${reported.key}`] };
+      };
+      let assessment: Assessment;
+      if (this.reevaluate) {
+        assessment = await this.reevaluate(assessmentId, link);
+      } else {
+        // Re-read so a concurrent save of the same assessment is not overwritten with stale data.
+        assessment = this.find(assessmentId, failureId).a;
+        link(assessment);
+        this.store.saveAssessment(assessment);
+      }
+      return { reported, warning: created.warning ?? null, assessment };
     } finally {
       this.inFlight.delete(lock);
     }

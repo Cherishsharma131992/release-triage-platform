@@ -55,6 +55,14 @@ export function App() {
     }
   };
 
+  /** Shows an assessment the server re-evaluated in place (waiver saved, bug reported): no re-run, same id. */
+  const showUpdated = (updated?: Assessment) => {
+    if (!updated) return;
+    setAssessment((cur) => (cur && cur.id === updated.id ? updated : cur));
+    setDrill((d) => (d ? updated.failures.find((x) => x.id === d.id) ?? d : d));
+    refreshList().catch(() => {}); // the dropdown shows the decision, which may have changed
+  };
+
   const downloadPdf = async () => {
     if (!assessment) return;
     setDownloading(true);
@@ -137,7 +145,7 @@ export function App() {
           <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} />
           <div className="grid two">
             <CriteriaPanel a={assessment} />
-            <DefectsPanel a={assessment} onWaiverAdded={rerun} />
+            <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
           </div>
           <AuditFooter a={assessment} />
         </main>
@@ -148,11 +156,7 @@ export function App() {
           a={assessment}
           f={reporting}
           onClose={() => setReporting(null)}
-          onReported={(updated) => {
-            // Show the new key in the table and in the open drawer without reloading.
-            if (updated.id === assessment.id) setAssessment(updated);
-            setDrill((d) => (d ? updated.failures.find((x) => x.id === d.id) ?? d : d));
-          }}
+          onReported={showUpdated}
         />
       )}
       {uploading && (

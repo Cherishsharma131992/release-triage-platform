@@ -363,6 +363,53 @@ export class AssessmentService {
     return assessment;
   }
 
+  /**
+   * Re-applies Jira links, business waivers and the release policy to a stored assessment, without re-reading results
+   * or re-running anything through Playwright MCP. Used after a waiver is recorded or a bug is reported from the dashboard.
+   * `change` may edit the stored failures first (e.g. link a newly reported bug). The assessment keeps its id.
+   */
+  async reevaluate(assessmentId: string, change?: (a: Assessment) => void): Promise<Assessment> {
+    const { ai, store } = this.deps;
+    const a = store.getAssessment(assessmentId);
+    if (!a) throw new Error('Assessment not found');
+    change?.(a);
+    const policy = this.deps.policy();
+    const now = new Date();
+    for (const f of a.failures) {
+      f.waiver = f.jira ? store.findValidWaiver(f.jira.issue.key, a.execution.release, now) : null;
+    }
+    const evaluation = evaluatePolicy(policy, { release: a.execution.release, health: a.health, failures: a.failures, integrations: a.integrations });
+    for (const f of a.failures) {
+      Object.assign(f, evaluation.impacts[f.id]);
+      f.potentialGenuineDefect = f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT';
+    }
+    a.categoryCounts = this.countCategories(a.failures);
+    a.defects = this.summarizeDefects(a.failures);
+    const explanation = await ai.explainDecision({ execution: a.execution, health: a.health, categoryCounts: a.categoryCounts, decision: evaluation.decision });
+    a.decision = { ...evaluation.decision, explanation };
+    a.audit = { ...a.audit, policy: evaluation.decision.policy };
+    store.saveAssessment(a);
+    // Keep history links in step, so later runs match these failures to their Jira defects.
+    const e = a.execution;
+    store.replaceHistoryForExecution(
+      e.executionId,
+      a.failures.map<HistoryRecord>((f) => ({
+        executionId: e.executionId,
+        release: e.release,
+        build: e.build,
+        executedAt: e.finishedAt,
+        testCaseKey: f.testCaseKey,
+        signature: f.fingerprint.signature,
+        fingerprint: f.fingerprint.fingerprint,
+        normalizedMessage: f.fingerprint.normalizedMessage,
+        errorType: f.fingerprint.errorType,
+        jiraKey: f.jira?.issue.key ?? null,
+        classification: f.finalAnalysis.classification,
+      })),
+    );
+    return a;
+  }
+
   private countCategories(failures: FailureRecord[]): CategoryCounts {
     const unlinked = failures.filter((f) => f.category === 'NEW_NO_JIRA');
     const cls = (c: string[]) => unlinked.filter((f) => c.includes(f.finalAnalysis.classification)).length;
