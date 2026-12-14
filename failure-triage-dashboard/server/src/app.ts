@@ -11,6 +11,7 @@ import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
+import { canManuallyVerify } from '../../contracts/domain';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
 
@@ -66,6 +67,8 @@ const BugReportInput = z.object({
   }),
   attachEvidence: z.boolean().default(true),
 });
+
+const ManualVerificationInput = z.object({ verified: z.boolean({ required_error: 'verified (true or false) is required' }) });
 
 const CommentInput = z.object({
   text: z.string().trim().min(5, 'Comment must be at least 5 characters').max(COMMENT_MAX, `Comment must be at most ${COMMENT_MAX} characters`),
@@ -168,6 +171,25 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     const { executionId } = ExecutionInput.parse(req.body);
     const a = await service.assess(executionId);
     res.status(202).json({ assessmentId: a.id, decision: a.decision.decision });
+  }));
+
+  /**
+   * Marks a new failure (no Jira) as manually verified, or clears the mark. The release policy is re-applied to the
+   * stored assessment (no re-run): a verified failure counts as passed and no longer fails the release criteria.
+   */
+  app.put('/api/assessments/:id/failures/:failureId/manual-verification', wrap(async (req, res) => {
+    const { verified } = ManualVerificationInput.parse(req.body);
+    const { id, failureId } = req.params;
+    const a = store.getAssessment(id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    const f = a.failures.find((x) => x.id === failureId);
+    if (!f) return res.status(404).json({ error: 'Failure not found' });
+    if (!canManuallyVerify(f)) return res.status(409).json({ error: 'Only new failures without a Jira defect can be marked as manually verified' });
+    const assessment = await service.reevaluate(id, (stored) => {
+      const target = stored.failures.find((x) => x.id === failureId)!;
+      target.manualVerification = verified ? { verifiedAt: new Date().toISOString() } : null;
+    });
+    res.json({ assessment });
   }));
 
   /** Predefined comments (and comments added so far) for the Jira defect of a known open defect. */

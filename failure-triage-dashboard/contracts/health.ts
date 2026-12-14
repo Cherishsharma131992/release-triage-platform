@@ -35,13 +35,17 @@ export const policyUsesAfterRerun = (a: Assessment): boolean => a.decision.passR
 /** One sentence on which pass rate the release criteria used, for the health card and the PDF. */
 export function policyPassRateNote(a: Assessment): string {
   const d = a.decision;
+  const extras = [
+    d.waivedCountedAsPassed ? `${d.waivedCountedAsPassed} waived failure(s) (approved business waiver)` : null,
+    d.manuallyVerifiedCountedAsPassed ? `${d.manuallyVerifiedCountedAsPassed} manually verified failure(s)` : null,
+  ].filter(Boolean).join(' and ');
   if (!policyUsesAfterRerun(a)) {
-    return d.waivedCountedAsPassed
-      ? `The release policy's pass-rate rule uses the automation run, with ${d.waivedCountedAsPassed} waived failure(s) counted as passed: ${d.passRate}%.`
+    return extras
+      ? `The release policy's pass-rate rule uses the automation run, with ${extras} counted as passed: ${d.passRate}%.`
       : "The release policy's pass-rate rule uses the automation run.";
   }
-  return d.waivedCountedAsPassed
-    ? `The release criteria use the health after the Playwright MCP re-runs, with ${d.waivedCountedAsPassed} waived failure(s) (approved business waiver) also counted as passed: pass rate ${d.passRate}%.`
+  return extras
+    ? `The release criteria use the health after the Playwright MCP re-runs, with ${extras} also counted as passed: pass rate ${d.passRate}%.`
     : 'The release criteria (pass rate and risk score) use the health after the Playwright MCP re-runs.';
 }
 

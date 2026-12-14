@@ -1,4 +1,4 @@
-import { displayCategory, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
+import { displayCategory, isManuallyVerified, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
@@ -164,7 +164,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
         <td>${pretty(displayCategory(f.category))}</td>
         <td>${pretty(f.finalAnalysis.classification)}<div class="muted small">confidence ${pct(f.finalAnalysis.confidence)}</div></td>
         <td class="small">${jiraCell(f)}</td>
-        <td>${pretty(f.validation.status)}</td>
+        <td>${pretty(f.validation.status)}${isManuallyVerified(f) ? '<div><span class="pill pass">✔ Manually verified</span></div>' : ''}</td>
         <td><span class="pill impact-${f.releaseImpact}">${pretty(f.releaseImpact)}</span></td>
       </tr>
       <tr class="detail"><td colspan="6" class="small"><b>Root cause:</b> ${esc(f.finalAnalysis.rootCause)} <b>Next action:</b> ${esc(f.finalAnalysis.recommendedAction)}${

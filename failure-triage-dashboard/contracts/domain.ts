@@ -104,6 +104,12 @@ export type FailureCategory = 'KNOWN_OPEN_DEFECT' | 'NEW_WITH_JIRA' | 'NEW_NO_JI
 export const displayCategory = (c: FailureCategory): Exclude<FailureCategory, 'NEW_WITH_JIRA'> => (c === 'NEW_WITH_JIRA' ? 'KNOWN_OPEN_DEFECT' : c);
 
 /** Known open defects, including NEW_WITH_JIRA failures of assessments saved before the categories were merged. */
+/** Only new failures without a Jira defect can be marked as manually verified. */
+export const canManuallyVerify = (f: Pick<FailureRecord, 'category'>): boolean => f.category === 'NEW_NO_JIRA';
+
+/** True when a person marked this (new, no Jira) failure as manually verified. */
+export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'manualVerification'>): boolean => canManuallyVerify(f) && !!f.manualVerification;
+
 export const knownOpenDefectCount = (c: CategoryCounts): number => c.knownOpenDefects + (c.newWithJira ?? 0);
 
 export type FailureClassification =
@@ -246,6 +252,13 @@ export interface FailureRecord {
   reportedDefect?: ReportedDefect | null;
   /** Comments added to the matched Jira defect from the dashboard (e.g. "re-occurred in release X"). */
   jiraComments?: DefectComment[];
+  /** Set when a person verified this test case manually (new failures without Jira): the release policy treats it as passed. */
+  manualVerification?: ManualVerification | null;
+}
+
+/** A person checked the test case by hand and it works: the failure is not a product problem for this release. */
+export interface ManualVerification {
+  verifiedAt: string;
 }
 
 /** A comment added to a Jira defect from the dashboard. */
@@ -326,6 +339,8 @@ export interface ReleaseDecision {
   passRateBasis?: PassRateBasis;
   /** Failures with an approved waiver that the pass rate counted as passed. */
   waivedCountedAsPassed?: number;
+  /** Manually verified failures (new, no Jira) that the pass rate counted as passed. */
+  manuallyVerifiedCountedAsPassed?: number;
   criteria: CriterionResult[];
   blockers: string[];
   outstandingValidations: string[];

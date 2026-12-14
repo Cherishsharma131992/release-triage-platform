@@ -16,7 +16,7 @@ import type {
 
 export type * from '../../contracts/domain';
 import { displayCategory } from '../../contracts/domain';
-export { ASSESSMENT_STEPS, displayCategory, knownOpenDefectCount } from '../../contracts/domain';
+export { ASSESSMENT_STEPS, canManuallyVerify, displayCategory, isManuallyVerified, knownOpenDefectCount } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
@@ -96,6 +96,13 @@ export const api = {
   addJiraComment: (assessmentId: string, failureId: string, text: string) =>
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/jira-comment`, { text })
       .then((r) => json<{ comment: DefectComment; assessment: Assessment }>(r)),
+  /** Marks a new failure (no Jira) as manually verified or clears it; returns the re-evaluated assessment. */
+  setManualVerification: (assessmentId: string, failureId: string, verified: boolean) =>
+    fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/manual-verification`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ verified }),
+    }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
 };
 
 /** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */

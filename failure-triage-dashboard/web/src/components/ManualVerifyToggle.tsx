@@ -1,0 +1,42 @@
+import { useState } from 'react';
+import { api, canManuallyVerify, isManuallyVerified, type Assessment, type FailureRecord } from '../api';
+
+/**
+ * Switch for a new failure without Jira: "a person verified this test case manually and it works".
+ * Saving re-applies the release policy (no re-run): a verified failure counts as passed in the release criteria.
+ */
+export function ManualVerifyToggle({ a, f, onChanged }: { a: Assessment; f: FailureRecord; onChanged: (updated: Assessment) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!canManuallyVerify(f)) return null;
+  const on = isManuallyVerified(f);
+
+  const toggle = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      onChanged(await api.setManualVerification(a.id, f.id, !on));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="verify" onClick={(e) => e.stopPropagation()}>
+      <label
+        className={`switch ${on ? 'on' : ''}`}
+        title={on
+          ? `Manually verified ${new Date(f.manualVerification!.verifiedAt).toLocaleString()}: counted as passed by the release criteria. Click to undo.`
+          : 'Mark as manually verified: a person checked this test case by hand and it works. The release criteria then count it as passed.'}
+      >
+        <input type="checkbox" role="switch" checked={on} disabled={saving} onChange={toggle} data-testid="manual-verify" aria-label="Manually verified" />
+        <span className="track"><span className="knob" /></span>
+        <span className="switch-label">{saving ? 'Saving…' : on ? 'Manually verified' : 'Not verified'}</span>
+      </label>
+      {error && <div className="error-text small" data-testid="manual-verify-error">{error}</div>}
+    </div>
+  );
+}
