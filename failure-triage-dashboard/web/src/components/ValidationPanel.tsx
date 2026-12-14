@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Assessment, FailureRecord } from '../api';
+import { displayCategory } from '../../../contracts/domain';
 
 const id = (f: FailureRecord) => f.testCaseKey ?? f.testName;
 
@@ -20,10 +21,11 @@ export function ValidationPanel({ a }: { a: Assessment }) {
   const executed = a.failures.filter((f) => f.validation.attempts.length > 0);
   const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
   const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED');
+  const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
   const rows: Array<[string, ReactNode]> = [
     ['Total failures in Allure report', <b>{a.failures.length}</b>],
-    ['Total failures executed in Playwright MCP', <b>{executed.length}</b>],
-    ['Test case IDs of executed scenarios', <Ids items={executed} />],
+    ['Test case IDs of known open defects', <><b>{knownOpen.length}</b> <Ids items={knownOpen} tone="warn" /></>],
+    ['Test case IDs and count of executed scenarios in Playwright MCP', <><b>{executed.length}</b> <Ids items={executed} /></>],
     ['Test cases passed in manual execution from Playwright MCP', <><b>{passed.length}</b> <Ids items={passed} tone="ok" /></>],
     ['Test cases still failing and need human validation', <><b>{stillFailing.length}</b> <Ids items={stillFailing} tone="bad" /></>],
   ];
