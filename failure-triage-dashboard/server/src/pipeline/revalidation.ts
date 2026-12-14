@@ -26,15 +26,18 @@ export function notEligible(summary: string): ValidationResult {
   return { eligible: false, status: 'NOT_ELIGIBLE', attempts: [], summary };
 }
 
-const quotedValues = (s: string | null) => [...(s ?? '').matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
+/** Values in "double" or 'single' quotes (Playwright writes locators with single quotes, expected text with double). */
+const quotedValues = (s: string | null) => [...(s ?? '').matchAll(/"([^"\n]{2,})"|'([^'\n]{2,})'/g)].map((m) => m[1] ?? m[2]);
 
 /**
- * True when every quoted value in the re-run failure (e.g. the expected text MCP could not find) also appears
- * in the original error. Runner and MCP word the same unmet expectation differently, so text similarity alone misses it.
+ * True when every quoted value in the re-run failure (e.g. the expected text MCP could not find) is also a quoted
+ * value in the original error, in either quote style. Runner and MCP word the same unmet expectation differently
+ * (e.g. getByRole('heading', { name: 'Desk Lamp' }) vs. Expected: "Desk Lamp" is visible), so text similarity alone misses it.
  */
 export function sameUnmetExpectation(rerunError: string | null, originalError: string | null): boolean {
   const values = quotedValues(rerunError);
-  return values.length > 0 && values.every((v) => (originalError ?? '').includes(`"${v}"`));
+  const original = new Set(quotedValues(originalError));
+  return values.length > 0 && values.every((v) => original.has(v));
 }
 
 /**
