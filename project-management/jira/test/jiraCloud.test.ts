@@ -149,6 +149,15 @@ describe('JiraCloudAdapter', () => {
     });
   });
 
+  it('adds a comment as ADF and links to it', async () => {
+    const { a, calls } = adapter({ '/rest/api/3/issue/SHOP-5/comment': () => ({ id: '10042' }) });
+    const r = await a.addComment('SHOP-5', 'This defect re-occurred in release 2.14.0.\nTest SHOP-T405 failed again.');
+    const call = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/comment'))!;
+    expect((call.body as { body: { type: string } }).body.type).toBe('doc');
+    expect(adfToText((call.body as { body: unknown }).body as never)).toContain('re-occurred in release 2.14.0');
+    expect(r).toEqual({ id: '10042', url: 'https://acme.atlassian.net/browse/SHOP-5?focusedCommentId=10042' });
+  });
+
   it('converts plain text to ADF without empty text nodes', () => {
     const doc = textToAdf('Line 1\nLine 2\n\n## Head\n- a\n-  b\n```\ncode\n```');
     expect(doc.content).toEqual([

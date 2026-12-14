@@ -36,6 +36,13 @@ export interface DefectTrackerAdapter extends AdapterBase {
   /** Issue creation is optional: trackers that cannot create issues leave both out. */
   createOptions?(): Promise<DefectCreateOptions>;
   createIssue?(draft: NewDefectDraft, attachments?: DefectAttachment[]): Promise<CreatedDefect>;
+  /** Adds a plain-text comment to an issue (optional). */
+  addComment?(issueKey: string, text: string): Promise<AddedComment>;
+}
+
+export interface AddedComment {
+  id: string;
+  url: string;
 }
 
 export interface DefectAttachment {

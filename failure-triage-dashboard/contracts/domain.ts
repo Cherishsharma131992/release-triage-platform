@@ -244,6 +244,25 @@ export interface FailureRecord {
   potentialGenuineDefect: boolean;
   /** Bug raised in the defect tracker from the dashboard for this failure (absent until reported). */
   reportedDefect?: ReportedDefect | null;
+  /** Comments added to the matched Jira defect from the dashboard (e.g. "re-occurred in release X"). */
+  jiraComments?: DefectComment[];
+}
+
+/** A comment added to a Jira defect from the dashboard. */
+export interface DefectComment {
+  /** Comment id in the defect tracker. */
+  id: string;
+  issueKey: string;
+  text: string;
+  url: string;
+  addedAt: string;
+}
+
+/** Predefined comment offered for a Jira defect (editable before sending). */
+export interface CommentTemplate {
+  id: string;
+  label: string;
+  text: string;
 }
 
 export interface ReportedDefect {

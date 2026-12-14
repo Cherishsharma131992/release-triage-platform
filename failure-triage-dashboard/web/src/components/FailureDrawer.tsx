@@ -1,4 +1,4 @@
-import { api, canReportBug, displayCategory, pct, pretty, type Attachment, type FailureRecord } from '../api';
+import { api, canCommentOnJira, canReportBug, displayCategory, pct, pretty, type Attachment, type FailureRecord } from '../api';
 
 function Evidence({ items }: { items: Attachment[] }) {
   if (!items.length) return <p className="muted small">No attachments.</p>;
@@ -18,7 +18,12 @@ function Evidence({ items }: { items: Attachment[] }) {
   );
 }
 
-export function FailureDrawer({ f, onClose, onReport }: { f: FailureRecord; onClose: () => void; onReport: (f: FailureRecord) => void }) {
+export function FailureDrawer({ f, onClose, onReport, onComment }: {
+  f: FailureRecord;
+  onClose: () => void;
+  onReport: (f: FailureRecord) => void;
+  onComment: (f: FailureRecord) => void;
+}) {
   const ai = f.finalAnalysis;
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -55,6 +60,12 @@ export function FailureDrawer({ f, onClose, onReport }: { f: FailureRecord; onCl
             <div className="muted small">{f.jira.issue.severity} / {f.jira.issue.priority} · {f.jira.issue.status} · match {pretty(f.jira.method)} ({f.jira.score})</div>
             <ul className="small">{f.jira.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
             {f.waiver && <div className="small">Waiver {f.waiver.id}: {f.waiver.approvedBy} ({f.waiver.approverRole}) — {f.waiver.justification}</div>}
+            {(f.jiraComments ?? []).map((c) => (
+              <div key={c.id} className="small comment-added">
+                💬 <a href={c.url} target="_blank" rel="noreferrer">Comment added</a> {new Date(c.addedAt).toLocaleString()}: <span className="muted">{c.text.split('\n')[0]}</span>
+              </div>
+            ))}
+            {canCommentOnJira(f) && <button className="btn small" onClick={() => onComment(f)} data-testid="drawer-jira-comment">Add comment in Jira</button>}
           </div>
         ) : f.reportedDefect ? (
           <div className="box">
