@@ -11,7 +11,7 @@ import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
-import { canManuallyVerify, passedInPlaywrightMcp } from '../../contracts/domain';
+import { canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
 
@@ -188,7 +188,9 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
       return res.status(409).json({
         error: passedInPlaywrightMcp(f)
           ? 'This test case already passed in the Playwright MCP re-run and is counted as passed'
-          : 'Only new failures without a Jira defect can be marked as manually verified',
+          : needsBugReport(f)
+            ? 'Playwright MCP reproduced this application defect: report the bug in Jira instead of verifying it manually'
+            : 'Only new failures without a Jira defect can be marked as manually verified',
       });
     }
     const assessment = await service.reevaluate(id, (stored) => {
