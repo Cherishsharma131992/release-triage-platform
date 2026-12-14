@@ -107,12 +107,19 @@ export const displayCategory = (c: FailureCategory): Exclude<FailureCategory, 'N
 export const passedInPlaywrightMcp = (f: Pick<FailureRecord, 'validation'>): boolean =>
   (f.validation.attempts?.length ?? 0) > 0 && f.validation.status === 'NOT_REPRODUCED';
 
-/** Only new failures without a Jira defect that did not already pass in the Playwright MCP re-run can be marked as manually verified. */
-export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validation'>): boolean =>
-  f.category === 'NEW_NO_JIRA' && !passedInPlaywrightMcp(f);
+/** New application defect, reproduced by the Playwright MCP re-run, not reported yet: it should be reported in Jira. */
+export const needsBugReport = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
+  !f.reportedDefect && f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && f.validation.status === 'REPRODUCED';
+
+/**
+ * Only new failures without a Jira defect can be marked as manually verified, and not when the Playwright MCP
+ * re-run already passed (counted as passed) or reproduced an application defect (report the bug instead).
+ */
+export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
+  f.category === 'NEW_NO_JIRA' && !passedInPlaywrightMcp(f) && !needsBugReport(f);
 
 /** True when a person marked this (new, no Jira) failure as manually verified. */
-export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'manualVerification'>): boolean =>
+export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'manualVerification'>): boolean =>
   canManuallyVerify(f) && !!f.manualVerification;
 
 /** Known open defects, including NEW_WITH_JIRA failures of assessments saved before the categories were merged. */
