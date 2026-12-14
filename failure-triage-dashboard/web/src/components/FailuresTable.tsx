@@ -1,4 +1,4 @@
-import { canReportBug, displayCategory, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
+import { canCommentOnJira, canReportBug, displayCategory, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
@@ -14,8 +14,30 @@ const matches = (f: FailureRecord, filter: FailureFilter) => {
 };
 
 /** Matched Jira defect, the bug reported from the dashboard, or the button to report one. */
-function JiraCell({ f, onReport }: { f: FailureRecord; onReport: (f: FailureRecord) => void }) {
-  if (f.jira) return <><span className="mono">{f.jira.issue.key}</span><div className="muted">{f.jira.issue.severity} · {f.jira.issue.status}</div></>;
+function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: FailureRecord) => void; onComment: (f: FailureRecord) => void }) {
+  if (f.jira) {
+    const n = f.jiraComments?.length ?? 0;
+    return (
+      <>
+        <span className="mono">{f.jira.issue.key}</span>
+        <div className="muted">{f.jira.issue.severity} · {f.jira.issue.status}</div>
+        {canCommentOnJira(f) && (
+          <button
+            className="btn ghost small jira-comment"
+            data-testid="jira-comment"
+            title={`Add a comment to ${f.jira.issue.key} in Jira (e.g. re-occurred in this release)`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onComment(f);
+            }}
+          >
+            Add comment
+          </button>
+        )}
+        {n > 0 && <div className="muted" data-testid="jira-comment-count">💬 {n} comment{n > 1 ? 's' : ''} added</div>}
+      </>
+    );
+  }
   if (f.reportedDefect) {
     return (
       <>
@@ -46,12 +68,13 @@ function JiraCell({ f, onReport }: { f: FailureRecord; onReport: (f: FailureReco
 
 const impactRank ={ BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 
-export function FailuresTable({ a, filter, onFilter, onOpen, onReport }: {
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment }: {
   a: Assessment;
   filter: FailureFilter;
   onFilter: (f: FailureFilter) => void;
   onOpen: (f: FailureRecord) => void;
   onReport: (f: FailureRecord) => void;
+  onComment: (f: FailureRecord) => void;
 }) {
   const rows = a.failures.filter((f) => matches(f, filter)).sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
   return (
@@ -84,7 +107,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport }: {
                 <span className={`pill cls-${f.finalAnalysis.classification}`}>{pretty(f.finalAnalysis.classification)}</span>
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>
               </td>
-              <td className="small"><JiraCell f={f} onReport={onReport} /></td>
+              <td className="small"><JiraCell f={f} onReport={onReport} onComment={onComment} /></td>
               <td className="small">{pretty(f.validation.status)}</td>
               <td><span className={`pill impact-${f.releaseImpact}`}>{pretty(f.releaseImpact)}</span></td>
             </tr>

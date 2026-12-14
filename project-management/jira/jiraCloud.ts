@@ -1,5 +1,5 @@
 import type { DefectCreateOptions, JiraIssue, JiraPriority, JiraSeverity, JiraStatusCategory, NewDefectDraft } from '../../failure-triage-dashboard/contracts/domain';
-import type { CreatedDefect, DefectAttachment, DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
+import type { AddedComment, CreatedDefect, DefectAttachment, DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
 import { HttpClient, HttpError, requireEnv } from '../../failure-triage-dashboard/contracts/http';
 
 export interface JiraCloudConfig {
@@ -320,6 +320,12 @@ export class JiraCloudAdapter implements DefectTrackerAdapter {
       attached,
       warning: failed.length ? `Issue ${created.key} was created, but ${failed.length} attachment(s) could not be uploaded: ${failed.join('; ')}` : undefined,
     };
+  }
+
+  /** Adds a comment (plain text, same markup as descriptions) to an issue. */
+  async addComment(issueKey: string, text: string): Promise<AddedComment> {
+    const res = await this.http.post<{ id: string }>(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment`, { body: textToAdf(text) });
+    return { id: res.id, url: `${this.cfg.baseUrl.replace(/\/+$/, '')}/browse/${issueKey}?focusedCommentId=${res.id}` };
   }
 
   /** Creatable, non-subtask issue types of a project; the configured bug types (JIRA_BUG_ISSUE_TYPES) come first and, when any exist, are the only ones offered. */

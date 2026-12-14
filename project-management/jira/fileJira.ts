@@ -1,5 +1,5 @@
 import type { DefectCreateOptions, JiraIssue, JiraPriority, NewDefectDraft } from '../../failure-triage-dashboard/contracts/domain';
-import type { CreatedDefect, DefectAttachment, DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
+import type { AddedComment, CreatedDefect, DefectAttachment, DefectTrackerAdapter, HealthCheckResult, JiraSearchQuery } from '../../failure-triage-dashboard/contracts/adapters';
 import { fileHealth, readJsonArray } from '../../failure-triage-dashboard/contracts/jsonFile';
 
 const PRIORITIES: JiraPriority[] = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
@@ -73,6 +73,18 @@ export class FileDefectAdapter implements DefectTrackerAdapter {
     };
     this.created.push(issue);
     return { issue, attached: attachments.length };
+  }
+
+  /** Comments are kept in memory (file mode has no real Jira). */
+  readonly comments: Array<{ issueKey: string; text: string; id: string }> = [];
+
+  async addComment(issueKey: string, text: string): Promise<AddedComment> {
+    this.assertAvailable();
+    const issue = this.all().find((i) => i.key === issueKey);
+    if (!issue) throw new Error(`Jira issue ${issueKey} not found`);
+    const id = String(10000 + this.comments.length + 1);
+    this.comments.push({ issueKey, text, id });
+    return { id, url: `${issue.url}?focusedCommentId=${id}` };
   }
 
   private all(): JiraIssue[] {

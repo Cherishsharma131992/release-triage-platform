@@ -11,6 +11,7 @@ import { FailureDrawer } from './components/FailureDrawer';
 import { AuditFooter } from './components/AuditFooter';
 import { UploadPanel } from './components/UploadPanel';
 import { BugReportDialog } from './components/BugReportDialog';
+import { JiraCommentDialog } from './components/JiraCommentDialog';
 
 export function App() {
   const [list, setList] = useState<AssessmentListItem[]>([]);
@@ -22,6 +23,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [reporting, setReporting] = useState<FailureRecord | null>(null);
+  const [commenting, setCommenting] = useState<FailureRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
 
   const refreshList = useCallback(async (selectId?: string) => {
@@ -142,7 +144,7 @@ export function App() {
             <ValidationPanel a={assessment} />
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
-          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} />
+          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onComment={setCommenting} />
           <div className="grid two">
             <CriteriaPanel a={assessment} />
             <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
@@ -150,7 +152,7 @@ export function App() {
           <AuditFooter a={assessment} />
         </main>
       )}
-      {drill && <FailureDrawer f={drill} onClose={() => setDrill(null)} onReport={setReporting} />}
+      {drill && <FailureDrawer f={drill} onClose={() => setDrill(null)} onReport={setReporting} onComment={setCommenting} />}
       {reporting && assessment && (
         <BugReportDialog
           a={assessment}
@@ -158,6 +160,9 @@ export function App() {
           onClose={() => setReporting(null)}
           onReported={showUpdated}
         />
+      )}
+      {commenting && assessment && (
+        <JiraCommentDialog a={assessment} f={commenting} onClose={() => setCommenting(null)} onAdded={showUpdated} />
       )}
       {uploading && (
         <UploadPanel

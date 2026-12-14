@@ -10,6 +10,7 @@ import { UPLOAD_LIMITS, UploadError, type UploadService } from './uploads/upload
 import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
+import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
 
@@ -66,12 +67,17 @@ const BugReportInput = z.object({
   attachEvidence: z.boolean().default(true),
 });
 
+const CommentInput = z.object({
+  text: z.string().trim().min(5, 'Comment must be at least 5 characters').max(COMMENT_MAX, `Comment must be at most ${COMMENT_MAX} characters`),
+});
+
 type Handler =(req: Request, res: Response) => Promise<unknown> | unknown;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
 export function createApp({ store, adapters, service, policy, uploads, webDist, renderPdf = htmlToPdf }: AppDeps): express.Express {
   const app = express();
   const bugs = new BugReporter(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
+  const comments = new JiraCommenter(store, () => adapters.defects);
 
   // Upload of Allure results from the dashboard: create → PUT each file (or a .zip) → complete.
   // Registered before express.json so result files (JSON) arrive as raw bytes.
@@ -162,6 +168,17 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     const { executionId } = ExecutionInput.parse(req.body);
     const a = await service.assess(executionId);
     res.status(202).json({ assessmentId: a.id, decision: a.decision.decision });
+  }));
+
+  /** Predefined comments (and comments added so far) for the Jira defect of a known open defect. */
+  app.get('/api/assessments/:id/failures/:failureId/jira-comment', (req, res) => {
+    res.json(comments.options(req.params.id, req.params.failureId));
+  });
+
+  /** Adds the reviewed comment to the failure's Jira defect and records it on the failure. */
+  app.post('/api/assessments/:id/failures/:failureId/jira-comment', wrap(async (req, res) => {
+    const { text } = CommentInput.parse(req.body);
+    res.status(201).json(await comments.add(req.params.id, req.params.failureId, text));
   }));
 
   /** Prefilled bug report for a failure (new, application defect, reproduced by Playwright MCP); reviewed in the dashboard before submitting. */

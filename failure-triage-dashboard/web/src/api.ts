@@ -3,6 +3,8 @@ import type {
   AssessmentListItem,
   AssessmentProgress,
   Attachment,
+  CommentTemplate,
+  DefectComment,
   DefectCreateOptions,
   ExecutionSummary,
   FailureRecord,
@@ -13,6 +15,7 @@ import type {
 } from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
+import { displayCategory } from '../../contracts/domain';
 export { ASSESSMENT_STEPS, displayCategory, knownOpenDefectCount } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
@@ -87,7 +90,16 @@ export const api = {
   reportBug: (assessmentId: string, failureId: string, draft: NewDefectDraft, attachEvidence: boolean) =>
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/bug`, { draft, attachEvidence })
       .then((r) => json<{ reported: ReportedDefect; warning: string | null; assessment: Assessment }>(r)),
+  jiraCommentOptions: (assessmentId: string, failureId: string) =>
+    fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/jira-comment`)
+      .then((r) => json<{ issueKey: string; issueUrl: string; templates: CommentTemplate[]; comments: DefectComment[] }>(r)),
+  addJiraComment: (assessmentId: string, failureId: string, text: string) =>
+    post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/jira-comment`, { text })
+      .then((r) => json<{ comment: DefectComment; assessment: Assessment }>(r)),
 };
+
+/** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */
+export const canCommentOnJira = (f: FailureRecord) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT' && !!f.jira;
 
 /** Same rule as the server: new (no Jira), application defect, reproduced by the Playwright MCP re-run, not yet reported. */
 export const canReportBug = (f: FailureRecord) =>
