@@ -16,7 +16,7 @@ import type {
 
 export type * from '../../contracts/domain';
 import { displayCategory } from '../../contracts/domain';
-export { ASSESSMENT_STEPS, canManuallyVerify, displayCategory, isManuallyVerified, knownOpenDefectCount } from '../../contracts/domain';
+export { ASSESSMENT_STEPS, canManuallyVerify, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
