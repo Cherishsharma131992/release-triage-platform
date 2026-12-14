@@ -4,12 +4,12 @@ import { displayCategory } from '../../../contracts/domain';
 
 const id = (f: FailureRecord) => f.testCaseKey ?? f.testName;
 
-function Ids({ items, tone }: { items: FailureRecord[]; tone?: string }) {
+function Ids({ items, tone, why }: { items: FailureRecord[]; tone?: string; why?: (f: FailureRecord) => string }) {
   if (!items.length) return <span className="muted">None</span>;
   return (
     <span className="pills">
       {items.map((f) => (
-        <span key={f.id} className={`pill ${tone ?? ''}`} title={f.testName}>
+        <span key={f.id} className={`pill ${tone ?? ''}`} title={why ? `${f.testName}: ${why(f)}` : f.testName}>
           {id(f)}
         </span>
       ))}
@@ -22,9 +22,12 @@ export function ValidationPanel({ a }: { a: Assessment }) {
   const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
   const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED');
   const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
+  // New failures Playwright MCP could not re-run: test case not approved for revalidation (or not mapped / revalidation disabled).
+  const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
   const rows: Array<[string, ReactNode]> = [
     ['Total failures in Allure report', <b>{a.failures.length}</b>],
     ['Test case IDs of known open defects', <><b>{knownOpen.length}</b> <Ids items={knownOpen} tone="warn" /></>],
+    ['Test case IDs and count of not approved for Playwright revalidation', <><b>{notApproved.length}</b> <Ids items={notApproved} tone="na" why={(f) => f.validation.summary} /></>],
     ['Test case IDs and count of executed scenarios in Playwright MCP', <><b>{executed.length}</b> <Ids items={executed} /></>],
     ['Test cases passed in manual execution from Playwright MCP', <><b>{passed.length}</b> <Ids items={passed} tone="ok" /></>],
     ['Test cases still failing and need human validation', <><b>{stillFailing.length}</b> <Ids items={stillFailing} tone="bad" /></>],
