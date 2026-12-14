@@ -32,6 +32,18 @@ describe('PDF report', () => {
     expect(reportFileName(a)).toBe('release-2.14.0-build-2.14.0-rc.3-NO-GO.pdf');
   });
 
+  it('lists known open defects, not-approved and executed test cases in the Playwright MCP validation table', async () => {
+    const { a } = await setup();
+    const f = a.failures.find((x) => x.testCaseKey === 'SHOP-T512')!;
+    f.validation = { eligible: false, status: 'NOT_ELIGIBLE', attempts: [], summary: 'Test case SHOP-T512 is not approved for automated Playwright MCP re-execution.' };
+    const html = renderReportHtml(a);
+    const row = (label: string) => new RegExp(`<th>${label}</th><td>(.*?)</td>`).exec(html)?.[1] ?? '';
+    expect(row('Test case IDs of known open defects')).toMatch(/<b>3<\/b>.*SHOP-T205, SHOP-T301, SHOP-T402/);
+    expect(row('Test case IDs and count of not approved for Playwright revalidation')).toMatch(/<b>1<\/b>.*SHOP-T512/);
+    expect(row('Test case IDs and count of executed scenarios in Playwright MCP')).toMatch(/<b>6<\/b>/);
+    expect(row('Test case IDs and count of executed scenarios in Playwright MCP')).not.toContain('SHOP-T512');
+  });
+
   it('counts "new with Jira" failures of older assessments as known open defects', async () => {
     const { a } = await setup();
     const known = a.categoryCounts.knownOpenDefects;

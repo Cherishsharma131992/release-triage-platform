@@ -31,6 +31,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   const rerun = a.failures.filter((f) => f.validation.attempts.length > 0);
   const passedOnRerun = rerun.filter((f) => f.validation.status === 'NOT_REPRODUCED');
   const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
+  const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
   const ids = (fs: FailureRecord[]) => (fs.length ? fs.map((f) => esc(f.testCaseKey ?? f.testName)).join(', ') : '<span class="muted">None</span>');
   const c = a.categoryCounts;
   const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -121,6 +122,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
       <table class="kv"><tbody>
         <tr><th>Total failures in Allure report</th><td><b>${a.failures.length}</b></td></tr>
         <tr><th>Test case IDs of known open defects</th><td><b>${knownOpen.length}</b> <span class="small">${ids(knownOpen)}</span></td></tr>
+        <tr><th>Test case IDs and count of not approved for Playwright revalidation</th><td><b>${notApproved.length}</b> <span class="small">${ids(notApproved)}</span></td></tr>
         <tr><th>Test case IDs and count of executed scenarios in Playwright MCP</th><td><b>${rerun.length}</b> <span class="small">${ids(rerun)}</span></td></tr>
         <tr><th>Passed on Playwright MCP re-run</th><td><b>${passedOnRerun.length}</b> <span class="small">${ids(passedOnRerun)}</span></td></tr>
         <tr><th>Still failing, need human validation</th><td><b>${rerun.length - passedOnRerun.length}</b> <span class="small">${ids(rerun.filter((f) => f.validation.status !== 'NOT_REPRODUCED'))}</span></td></tr>
