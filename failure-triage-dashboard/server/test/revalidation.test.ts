@@ -38,6 +38,18 @@ describe('revalidate', () => {
     expect((await revalidate(adapter([new Error('MCP down')]), target, opts)).status).toBe('INCONCLUSIVE');
   });
 
+  it('matches an expectation the original quoted with single quotes (Playwright locator)', async () => {
+    // C49: the runner quotes the locator name with single quotes, the MCP step with double quotes.
+    const original =
+      "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Desk Lamp' })\nExpected: visible\nTimeout: 3000ms\nError: element(s) not found";
+    const rerun = 'Step 1 (Expected: "Desk Lamp" is visible) failed: TimeoutError: Timeout 10000ms exceeded.';
+    expect(sameUnmetExpectation(rerun, original)).toBe(true);
+    const r = await revalidate(adapter([{ status: 'failed', errorMessage: rerun }]), { ...target, errorMessage: original }, opts);
+    expect(r.status).toBe('REPRODUCED');
+    // A different missing element is still a different failure.
+    expect(sameUnmetExpectation('Step 1 (Expected: "Office Chair" is visible) failed: TimeoutError', original)).toBe(false);
+  });
+
   it('requires every quoted value to appear in the original', () => {
     expect(sameUnmetExpectation('Expected "€76.00" and "€476.00"', ORIGINAL)).toBe(false);
     expect(sameUnmetExpectation('no quotes here', ORIGINAL)).toBe(false);
