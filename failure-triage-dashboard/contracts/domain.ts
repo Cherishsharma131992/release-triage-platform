@@ -103,13 +103,19 @@ export type FailureCategory = 'KNOWN_OPEN_DEFECT' | 'NEW_WITH_JIRA' | 'NEW_NO_JI
 /** Category as shown today: older assessments' NEW_WITH_JIRA counts as a known open defect. */
 export const displayCategory = (c: FailureCategory): Exclude<FailureCategory, 'NEW_WITH_JIRA'> => (c === 'NEW_WITH_JIRA' ? 'KNOWN_OPEN_DEFECT' : c);
 
-/** Known open defects, including NEW_WITH_JIRA failures of assessments saved before the categories were merged. */
-/** Only new failures without a Jira defect can be marked as manually verified. */
-export const canManuallyVerify = (f: Pick<FailureRecord, 'category'>): boolean => f.category === 'NEW_NO_JIRA';
+/** The Playwright MCP re-run passed (failure not reproduced): the policy already counts it as passed. */
+export const passedInPlaywrightMcp = (f: Pick<FailureRecord, 'validation'>): boolean =>
+  (f.validation.attempts?.length ?? 0) > 0 && f.validation.status === 'NOT_REPRODUCED';
+
+/** Only new failures without a Jira defect that did not already pass in the Playwright MCP re-run can be marked as manually verified. */
+export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validation'>): boolean =>
+  f.category === 'NEW_NO_JIRA' && !passedInPlaywrightMcp(f);
 
 /** True when a person marked this (new, no Jira) failure as manually verified. */
-export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'manualVerification'>): boolean => canManuallyVerify(f) && !!f.manualVerification;
+export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'manualVerification'>): boolean =>
+  canManuallyVerify(f) && !!f.manualVerification;
 
+/** Known open defects, including NEW_WITH_JIRA failures of assessments saved before the categories were merged. */
 export const knownOpenDefectCount = (c: CategoryCounts): number => c.knownOpenDefects + (c.newWithJira ?? 0);
 
 export type FailureClassification =

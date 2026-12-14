@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import type { Assessment } from '../../contracts/domain';
+import { canManuallyVerify, type Assessment } from '../../contracts/domain';
 import { createApp } from '../src/app';
 import { testContext } from './helpers';
 
@@ -71,7 +71,7 @@ describe('manual verification of new failures (no Jira)', () => {
   it('turns rc.3 into GO only when every failing new test is verified and Jira defects are waived', async () => {
     const { ctx, a, app, verify } = await setup();
     let latest = a;
-    for (const f of a.failures.filter((x) => x.category === 'NEW_NO_JIRA')) latest = (await verify(latest, f.testCaseKey!).expect(200)).body.assessment;
+    for (const f of a.failures.filter(canManuallyVerify)) latest = (await verify(latest, f.testCaseKey!).expect(200)).body.assessment;
     expect(latest.decision.decision).not.toBe('GO'); // known open defects still need waivers
     for (const d of latest.defects) {
       await request(app).post('/api/waivers').send({
@@ -82,6 +82,18 @@ describe('manual verification of new failures (no Jira)', () => {
     const final = ctx.store.getAssessment(a.id)!;
     expect(final.decision.passRate).toBe(100);
     expect(final.decision.decision).toBe('GO');
+  });
+
+  it('is not offered for test cases that already passed in the Playwright MCP re-run', async () => {
+    const { a, failure, verify } = await setup();
+    // SHOP-T512 and SHOP-T702: new, no Jira, not reproduced on re-run (passed in Playwright MCP).
+    for (const key of ['SHOP-T512', 'SHOP-T702']) {
+      expect(failure(a, key).validation.status).toBe('NOT_REPRODUCED');
+      expect(canManuallyVerify(failure(a, key))).toBe(false);
+      const res = await verify(a, key).expect(409);
+      expect(res.body.error).toMatch(/already passed in the Playwright MCP re-run/);
+    }
+    expect(a.failures.filter(canManuallyVerify).map((f) => f.testCaseKey).sort()).toEqual(['SHOP-T120', 'SHOP-T215', 'SHOP-T405', 'SHOP-T610', 'SHOP-T803']);
   });
 
   it('is refused for failures that are not new without Jira', async () => {

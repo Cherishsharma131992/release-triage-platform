@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, canManuallyVerify, isManuallyVerified, type Assessment, type FailureRecord } from '../api';
+import { api, canManuallyVerify, isManuallyVerified, passedInPlaywrightMcp, type Assessment, type FailureRecord } from '../api';
 
 /**
  * Switch for a new failure without Jira: "a person verified this test case manually and it works".
@@ -8,6 +8,14 @@ import { api, canManuallyVerify, isManuallyVerified, type Assessment, type Failu
 export function ManualVerifyToggle({ a, f, onChanged }: { a: Assessment; f: FailureRecord; onChanged: (updated: Assessment) => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Already passed when Playwright MCP re-ran it: nothing to verify by hand, the policy counts it as passed.
+  if (f.category === 'NEW_NO_JIRA' && passedInPlaywrightMcp(f)) {
+    return (
+      <div className="verify" data-testid="passed-in-mcp">
+        <span className="pill ok" title="The Playwright MCP re-run passed: counted as passed by the release criteria">✔ Passed in Playwright MCP</span>
+      </div>
+    );
+  }
   if (!canManuallyVerify(f)) return null;
   const on = isManuallyVerified(f);
 

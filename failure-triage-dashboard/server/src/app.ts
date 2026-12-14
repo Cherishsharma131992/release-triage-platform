@@ -11,7 +11,7 @@ import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
-import { canManuallyVerify } from '../../contracts/domain';
+import { canManuallyVerify, passedInPlaywrightMcp } from '../../contracts/domain';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
 
@@ -184,7 +184,13 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
     const f = a.failures.find((x) => x.id === failureId);
     if (!f) return res.status(404).json({ error: 'Failure not found' });
-    if (!canManuallyVerify(f)) return res.status(409).json({ error: 'Only new failures without a Jira defect can be marked as manually verified' });
+    if (!canManuallyVerify(f)) {
+      return res.status(409).json({
+        error: passedInPlaywrightMcp(f)
+          ? 'This test case already passed in the Playwright MCP re-run and is counted as passed'
+          : 'Only new failures without a Jira defect can be marked as manually verified',
+      });
+    }
     const assessment = await service.reevaluate(id, (stored) => {
       const target = stored.failures.find((x) => x.id === failureId)!;
       target.manualVerification = verified ? { verifiedAt: new Date().toISOString() } : null;
