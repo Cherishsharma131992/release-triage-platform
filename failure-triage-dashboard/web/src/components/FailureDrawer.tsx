@@ -1,4 +1,5 @@
-import { api, canCommentOnJira, canReportBug, displayCategory, pct, pretty, type Attachment, type FailureRecord } from '../api';
+import { ManualVerifyToggle } from './ManualVerifyToggle';
+import { api, canCommentOnJira, canReportBug, displayCategory, pct, pretty, type Attachment, type Assessment, type FailureRecord, canManuallyVerify } from '../api';
 
 function Evidence({ items }: { items: Attachment[] }) {
   if (!items.length) return <p className="muted small">No attachments.</p>;
@@ -18,11 +19,13 @@ function Evidence({ items }: { items: Attachment[] }) {
   );
 }
 
-export function FailureDrawer({ f, onClose, onReport, onComment }: {
+export function FailureDrawer({ a, f, onClose, onReport, onComment, onChanged }: {
+  a: Assessment;
   f: FailureRecord;
   onClose: () => void;
   onReport: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
+  onChanged: (updated: Assessment) => void;
 }) {
   const ai = f.finalAnalysis;
   return (
@@ -98,6 +101,13 @@ export function FailureDrawer({ f, onClose, onReport, onComment }: {
         <pre className="code">{f.errorMessage}</pre>
         <details><summary className="small">Stack trace · fingerprint {f.fingerprint.fingerprint}</summary><pre className="code">{f.stackTrace}</pre></details>
         <Evidence items={f.attachments} />
+
+        {canManuallyVerify(f) && (
+          <>
+            <h4>Manual verification</h4>
+            <ManualVerifyToggle a={a} f={f} onChanged={onChanged} />
+          </>
+        )}
 
         <h4>Playwright MCP re-execution — {pretty(f.validation.status)}</h4>
         <p className="small">{f.validation.summary}</p>

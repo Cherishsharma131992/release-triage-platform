@@ -11,6 +11,7 @@ import type {
 } from '../../../contracts/domain';
 import type { PassRateBasis } from '../../../contracts/domain';
 import { healthAfterRerun } from '../../../contracts/health';
+import { isManuallyVerified } from '../../../contracts/domain';
 import { round } from '../util/text';
 import type { CheckId, ReleasePolicy } from './policy';
 
@@ -55,6 +56,11 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   const countedDefects = new Set<string>();
   let riskScore = 0;
   for (const f of ctx.failures) {
+    // A person verified the test case manually: no release impact and no risk.
+    if (isManuallyVerified(f)) {
+      impacts[f.id] = { releaseImpact: 'LOW', riskContribution: 0 };
+      continue;
+    }
     const cls = f.finalAnalysis.classification;
     let impact: ReleaseImpact = 'LOW';
     let risk = 0;
@@ -89,16 +95,23 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   const waivedCounted = policy.thresholds.waivedFailuresCountAsPassed
     ? ctx.failures.filter((f) => f.waiver && (f.status === 'failed' || f.status === 'broken') && !recoveredOnRerun(f)).length
     : 0;
-  const passRate = waivedCounted && baseHealth.executed
-    ? Math.round(((baseHealth.passed + waivedCounted) / baseHealth.executed) * 1000) / 10
+  // Failures a person verified manually (new, no Jira) count as passed, whatever the basis.
+  const verifiedCounted = ctx.failures.filter(
+    (f) => isManuallyVerified(f) && (f.status === 'failed' || f.status === 'broken') && !recoveredOnRerun(f),
+  ).length;
+  const extraPassed = waivedCounted + verifiedCounted;
+  const passRate = extraPassed && baseHealth.executed
+    ? Math.round(((baseHealth.passed + extraPassed) / baseHealth.executed) * 1000) / 10
     : baseHealth.passRate;
   const adjustments = [
     basis === 'AFTER_REVALIDATION' && afterRerun.recovered ? `${afterRerun.recovered} failure(s) passed on re-run` : null,
     waivedCounted ? `${waivedCounted} waived failure(s) counted as passed` : null,
+    verifiedCounted ? `${verifiedCounted} manually verified failure(s) counted as passed` : null,
   ].filter(Boolean);
+  const extras = [waivedCounted ? 'waivers' : null, verifiedCounted ? 'manual verification' : null].filter(Boolean).join(' and ');
   const basisText = basis === 'AUTOMATION_RUN'
-    ? waivedCounted ? 'automation run with waivers' : 'automation run'
-    : waivedCounted ? 'after Playwright MCP re-runs and waivers' : 'after Playwright MCP re-runs';
+    ? extras ? `automation run with ${extras}` : 'automation run'
+    : extras ? `after Playwright MCP re-runs and ${extras}` : 'after Playwright MCP re-runs';
   const passRateText = adjustments.length
     ? `Pass rate ${passRate}% ${basisText} (automation run ${ctx.health.passRate}%; ${adjustments.join('; ')})`
     : basis === 'AUTOMATION_RUN' ? `Pass rate ${passRate}% (automation run)` : `Pass rate ${passRate}% after Playwright MCP re-runs`;
@@ -139,6 +152,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       const hits = ctx.failures.filter(
         (f) =>
           f.category === 'NEW_NO_JIRA' &&
+          !isManuallyVerified(f) &&
           f.finalAnalysis.classification === 'APPLICATION_DEFECT' &&
           (f.validation.status === 'REPRODUCED' || f.validation.status === 'INTERMITTENT') &&
           highImpactTest(f),
@@ -151,7 +165,9 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       };
     },
     'business-critical-functionality-passed': () => {
-      const hits = ctx.failures.filter((f) => f.businessCritical && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && !f.waiver);
+      const hits = ctx.failures.filter(
+        (f) => f.businessCritical && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && !f.waiver && !isManuallyVerified(f),
+      );
       return {
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical test(s) failing due to application defects.` : 'All business-critical functionality passed or failures are non-product.',
@@ -182,6 +198,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         (f) =>
           inScope(f) &&
           !openDefect(f) &&
+          !isManuallyVerified(f) &&
           (f.finalAnalysis.classification === 'INCONCLUSIVE' ||
             f.validation.status === 'INCONCLUSIVE' ||
             f.validation.status === 'DIFFERENT_FAILURE' ||
@@ -203,7 +220,10 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       };
     },
     'sufficient-evidence': () => {
-      const hits = ctx.failures.filter((f) => f.businessCritical && f.finalAnalysis.confidence < policy.thresholds.minConfidenceForCritical);
+      // A manual verification is human evidence: the AI confidence no longer matters for that failure.
+      const hits = ctx.failures.filter(
+        (f) => f.businessCritical && !isManuallyVerified(f) && f.finalAnalysis.confidence < policy.thresholds.minConfidenceForCritical,
+      );
       return {
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical failure(s) below ${policy.thresholds.minConfidenceForCritical} confidence.` : 'Evidence sufficient.',
@@ -263,6 +283,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       passRate,
       passRateBasis: basis,
       waivedCountedAsPassed: waivedCounted,
+      manuallyVerifiedCountedAsPassed: verifiedCounted,
       criteria,
       blockers: summarize('NO_GO'),
       // HOLD-rule findings, plus blocking defects that are waiting for a business waiver (they are also release blockers).
@@ -276,7 +297,9 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
           .map((f) => `${f.jira!.issue.key} waived by ${f.waiver!.approvedBy} (${f.waiver!.approverRole}) until ${f.waiver!.expiresAt.slice(0, 10)}`),
       ),
       businessCriticalImpacted: unique(
-        ctx.failures.filter((f) => f.businessCritical).map((f) => `${label(f)} (${f.component}) — ${f.finalAnalysis.classification.replace(/_/g, ' ').toLowerCase()}`),
+        ctx.failures
+          .filter((f) => f.businessCritical)
+          .map((f) => `${label(f)} (${f.component}) — ${f.finalAnalysis.classification.replace(/_/g, ' ').toLowerCase()}${isManuallyVerified(f) ? ', manually verified' : ''}`),
       ),
       policy: { name: policy.policy.name, version: policy.policy.version, hash: policy.hash },
     },

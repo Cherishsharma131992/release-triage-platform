@@ -17,6 +17,15 @@ Failures whose defect has an approved business waiver also count as passed
 (`waivedFailuresCountAsPassed`); the decision records how many
 (`waivedCountedAsPassed`).
 
+**Manual verification:** a new failure without Jira that a person marked as
+manually verified on the dashboard (`manualVerification` on the failure)
+counts as passed in the pass rate (`manuallyVerifiedCountedAsPassed`), has
+no release impact or risk, and is left out of the new-defect,
+business-critical, validation-complete and evidence rules. Marking or
+unmarking re-applies the policy to the stored assessment (no re-run); a new
+assessment of the same execution keeps the mark when the failure's error
+signature is unchanged.
+
 **Outstanding validation / approvals** lists the HOLD-rule findings plus
 every open blocking defect without a waiver ("needs a business waiver or a
 fix"); such a defect is also listed as a release blocker.

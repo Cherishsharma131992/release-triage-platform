@@ -15,6 +15,7 @@ import type {
   TestResult,
   ValidationSummary,
 } from '../../../contracts/domain';
+import { canManuallyVerify, isManuallyVerified } from '../../../contracts/domain';
 import { evaluatePolicy } from '../policy/engine';
 import type { ReleasePolicy } from '../policy/policy';
 import type { HistoryRecord, Store } from '../store/store';
@@ -343,12 +344,13 @@ export class AssessmentService {
     );
     report('DECISION', `Applying ${policy.policy.name} v${policy.policy.version}…`);
     const health = computeHealth(execution.results);
+    this.carryOverManualVerification(executionId, failures);
     const integrationList = integrations.list();
     // FR-07: deterministic decision.
     const evaluation = evaluatePolicy(policy, { release: execution.release, health, failures, integrations: integrationList });
     for (const f of failures) {
       Object.assign(f, evaluation.impacts[f.id]);
-      f.potentialGenuineDefect = f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT';
+      f.potentialGenuineDefect = f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && !isManuallyVerified(f);
     }
     const categoryCounts = this.countCategories(failures);
     const explanation = await ai.explainDecision({ execution, health, categoryCounts, decision: evaluation.decision });
@@ -419,7 +421,7 @@ export class AssessmentService {
     const evaluation = evaluatePolicy(policy, { release: a.execution.release, health: a.health, failures: a.failures, integrations: a.integrations });
     for (const f of a.failures) {
       Object.assign(f, evaluation.impacts[f.id]);
-      f.potentialGenuineDefect = f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT';
+      f.potentialGenuineDefect = f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && !isManuallyVerified(f);
     }
     a.categoryCounts = this.countCategories(a.failures);
     a.defects = this.summarizeDefects(a.failures);
@@ -446,6 +448,21 @@ export class AssessmentService {
       })),
     );
     return a;
+  }
+
+  /**
+   * Keeps manual verifications from the latest earlier assessment of the same execution: same failure, same error
+   * signature, still new without Jira. A re-run assessment should not silently drop a person's verification.
+   */
+  private carryOverManualVerification(executionId: string, failures: FailureRecord[]): void {
+    const previous = this.deps.store.listAssessments().find((x) => x.executionId === executionId);
+    const prev = previous && this.deps.store.getAssessment(previous.id);
+    if (!prev) return;
+    const byId = new Map(prev.failures.filter((f) => isManuallyVerified(f)).map((f) => [f.id, f]));
+    for (const f of failures) {
+      const p = byId.get(f.id);
+      if (p && canManuallyVerify(f) && p.fingerprint.signature === f.fingerprint.signature) f.manualVerification = p.manualVerification;
+    }
   }
 
   private countCategories(failures: FailureRecord[]): CategoryCounts {

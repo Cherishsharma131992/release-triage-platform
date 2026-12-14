@@ -144,7 +144,7 @@ export function App() {
             <ValidationPanel a={assessment} />
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
-          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onComment={setCommenting} />
+          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onComment={setCommenting} onChanged={showUpdated} />
           <div className="grid two">
             <CriteriaPanel a={assessment} />
             <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
@@ -152,7 +152,7 @@ export function App() {
           <AuditFooter a={assessment} />
         </main>
       )}
-      {drill && <FailureDrawer f={drill} onClose={() => setDrill(null)} onReport={setReporting} onComment={setCommenting} />}
+      {drill && assessment && <FailureDrawer a={assessment} onChanged={showUpdated} f={drill} onClose={() => setDrill(null)} onReport={setReporting} onComment={setCommenting} />}
       {reporting && assessment && (
         <BugReportDialog
           a={assessment}

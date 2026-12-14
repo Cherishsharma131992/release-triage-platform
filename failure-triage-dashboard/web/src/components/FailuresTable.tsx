@@ -1,5 +1,6 @@
 import { canCommentOnJira, canReportBug, displayCategory, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
+import { ManualVerifyToggle } from './ManualVerifyToggle';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
   const c = f.finalAnalysis.classification;
@@ -68,13 +69,14 @@ function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: 
 
 const impactRank ={ BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 
-export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment }: {
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment, onChanged }: {
   a: Assessment;
   filter: FailureFilter;
   onFilter: (f: FailureFilter) => void;
   onOpen: (f: FailureRecord) => void;
   onReport: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
+  onChanged: (updated: Assessment) => void;
 }) {
   const rows = a.failures.filter((f) => matches(f, filter)).sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
   return (
@@ -108,7 +110,10 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>
               </td>
               <td className="small"><JiraCell f={f} onReport={onReport} onComment={onComment} /></td>
-              <td className="small">{pretty(f.validation.status)}</td>
+              <td className="small">
+                {pretty(f.validation.status)}
+                <ManualVerifyToggle a={a} f={f} onChanged={onChanged} />
+              </td>
               <td><span className={`pill impact-${f.releaseImpact}`}>{pretty(f.releaseImpact)}</span></td>
             </tr>
           ))}
