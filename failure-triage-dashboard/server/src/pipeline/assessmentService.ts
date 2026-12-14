@@ -9,6 +9,7 @@ import type {
   FailureRecord,
   IntegrationStatus,
   JiraIssue,
+  JiraMatch,
   ReleaseHealth,
   TestCase,
   TestResult,
@@ -21,7 +22,7 @@ import { newId } from '../util/ids';
 import { round } from '../util/text';
 import { computeFingerprint } from './fingerprint';
 import { analyzeHistory } from './history';
-import { correlateWithJira } from './jiraCorrelation';
+import { correlateWithJira, type CorrelationInput } from './jiraCorrelation';
 import { notEligible, notRequired, revalidate } from './revalidation';
 
 export const PLATFORM_VERSION = '0.1.0';
@@ -181,8 +182,20 @@ export class AssessmentService {
         : `${adapters.defects.name} unavailable; failures are matched against history only.`,
     );
 
+    // Open defects for the second search (with the Playwright MCP re-run error): fetched again once, when first needed,
+    // so bugs raised while the re-runs were going are included. Falls back to the first search's list.
+    let freshCandidates: Promise<JiraIssue[]> | null = null;
+    const rerunCandidates = () =>
+      (freshCandidates ??= adapters.defects
+        .searchIssues({ text: '', testCaseKey: null, components: [], openOnly: true })
+        .catch((err) => {
+          integrations.fail(adapters.defects, err, true);
+          return candidates;
+        }));
+
     const failures: FailureRecord[] = [];
     let rerun = 0;
+    let matchedOnRerun = 0;
     report('TRIAGE', prepared.length ? `Classifying ${prepared.length} failure(s)…` : 'No failures to triage.');
     for (const [index, p] of prepared.entries()) {
       const r = p.result;
@@ -193,6 +206,14 @@ export class AssessmentService {
       const sevRank = ['Blocker', 'Critical', 'Major', 'Minor', 'Trivial'];
       openLinked.sort((a, b) => sevRank.indexOf(a.severity) - sevRank.indexOf(b.severity));
 
+      const correlationInput: CorrelationInput = {
+        testCaseKey: r.testCaseKey,
+        testName: r.name,
+        component: p.testCase?.component ?? r.labels.feature ?? 'Unknown',
+        release: execution.release,
+        errorMessage: r.errorMessage,
+        testCase: p.testCase,
+      };
       let category: FailureRecord['category'];
       let jira: FailureRecord['jira'] = null;
       let recurrence: FailureRecord['recurrence'] = p.history.seenBefore ? 'RECURRING' : 'NEW';
@@ -207,17 +228,7 @@ export class AssessmentService {
       } else {
         if (linked.length) recurrence = 'REGRESSION_OF_RESOLVED';
         // FR-03: correlate with existing Jira defects.
-        jira = correlateWithJira(
-          {
-            testCaseKey: r.testCaseKey,
-            testName: r.name,
-            component: p.testCase?.component ?? r.labels.feature ?? 'Unknown',
-            release: execution.release,
-            errorMessage: r.errorMessage,
-            testCase: p.testCase,
-          },
-          candidates,
-        );
+        jira = correlateWithJira(correlationInput, candidates);
         // A failure that matches an open Jira defect is a known open defect, whether or not an earlier run linked it.
         category = jira ? 'KNOWN_OPEN_DEFECT' : 'NEW_NO_JIRA';
       }
@@ -264,6 +275,32 @@ export class AssessmentService {
         report('TRIAGE', `${which}: Playwright MCP re-run — ${validation.summary}`);
         const errored = validation.attempts.find((a) => a.status === 'error');
         if (errored) integrations.fail(adapters.revalidation, new Error(`Re-execution error for ${p.testCase.key}: ${errored.errorMessage}`), true);
+
+        // Second Jira search, with the error(s) the Playwright MCP re-run produced: the re-run may fail with a different or
+        // clearer error than the original run, or a matching bug may have been raised meanwhile.
+        const rerunErrors = [...new Map(
+          validation.attempts.filter((a) => a.status === 'failed' && a.errorMessage?.trim()).map((a) => [a.errorMessage!.trim(), a.attempt]),
+        )];
+        if (rerunErrors.length && jiraUp()) {
+          report('TRIAGE', `${which}: searching ${adapters.defects.name} again with the Playwright MCP re-run error…`);
+          const fresh = await rerunCandidates();
+          let best: { match: JiraMatch; attempt: number } | null = null;
+          for (const [errorMessage, attempt] of rerunErrors) {
+            const match = correlateWithJira({ ...correlationInput, errorMessage }, fresh);
+            if (match && (!best || match.score > best.match.score)) best = { match, attempt };
+          }
+          if (best) {
+            category = 'KNOWN_OPEN_DEFECT';
+            jira = {
+              ...best.match,
+              reasons: [`Found by a second Jira search with the error from Playwright MCP re-run attempt ${best.attempt}`, ...best.match.reasons],
+            };
+            analysisInput.category = category;
+            analysisInput.jira = jira;
+            matchedOnRerun++;
+          }
+          report('TRIAGE', best ? `${which}: re-run error matches ${best.match.issue.key}.` : `${which}: no ${adapters.defects.name} defect matches the re-run error.`);
+        }
       }
       const finalAnalysis = await ai.assessValidation({ failure: analysisInput, initial, validation });
       const waiver = jira ? store.findValidWaiver(jira.issue.key, execution.release, startedAt) : null;
@@ -301,7 +338,8 @@ export class AssessmentService {
     report(
       'TRIAGE',
       `${failures.length} failure(s) triaged; ${rerun} re-run through Playwright MCP` +
-        (rerun ? ` (${reproduced} reproduced, ${failures.filter((f) => f.validation.status === 'NOT_REPRODUCED').length} not reproduced).` : '.'),
+        (rerun ? ` (${reproduced} reproduced, ${failures.filter((f) => f.validation.status === 'NOT_REPRODUCED').length} not reproduced).` : '.') +
+        (matchedOnRerun ? ` ${matchedOnRerun} matched to an existing ${adapters.defects.name} defect by the re-run error.` : ''),
     );
     report('DECISION', `Applying ${policy.policy.name} v${policy.policy.version}…`);
     const health = computeHealth(execution.results);
