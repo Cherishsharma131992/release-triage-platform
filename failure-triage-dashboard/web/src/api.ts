@@ -15,7 +15,7 @@ import type {
 } from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
-import { displayCategory } from '../../contracts/domain';
+import { canManuallyVerify, displayCategory, isManuallyVerified, passedInPlaywrightMcp } from '../../contracts/domain';
 export { ASSESSMENT_STEPS, canManuallyVerify, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
@@ -104,6 +104,22 @@ export const api = {
       body: JSON.stringify({ verified }),
     }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
 };
+
+/**
+ * What a failure row still needs, shown as its colour in the Failures table:
+ * PASSED (green): passed in the Playwright MCP re-run or manually verified;
+ * REPORT_BUG (orange): new application defect reproduced by Playwright MCP, no Jira yet;
+ * VERIFY (yellow): new failure without Jira that a person should verify manually;
+ * OTHER: tracked in Jira (known open defect) or already reported.
+ */
+export type RowStatus = 'PASSED' | 'REPORT_BUG' | 'VERIFY' | 'OTHER';
+
+export function rowStatus(f: FailureRecord): RowStatus {
+  if (f.category === 'NEW_NO_JIRA' && (passedInPlaywrightMcp(f) || isManuallyVerified(f))) return 'PASSED';
+  if (canReportBug(f)) return 'REPORT_BUG';
+  if (canManuallyVerify(f)) return 'VERIFY';
+  return 'OTHER';
+}
 
 /** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */
 export const canCommentOnJira = (f: FailureRecord) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT' && !!f.jira;
