@@ -7,8 +7,9 @@ Real Allure results from the three demo-shop release-decision suites, ready to u
 | `go.zip` | `go` / none | 10/10 pass | **GO** | Every release rule passes |
 | `no-go.zip` | `no-go` / `vat` | 8/10 pass | **NO-GO** | 2 business-critical German VAT failures (C76, C77), reproduced by Playwright MCP; pass rate 80% |
 | `hold.zip` | `hold` / `search` | 9/10 pass | **HOLD** | C90 fails on case-sensitive search, tracked by an open, unwaived Jira defect (REL-006) |
+| `selected.zip` | selected tests C49, C51, C54, C56, C57 | 0/5 pass | **NO-GO**, then **GO** after waivers and manual verification | Every kind of failure in one run: two known Jira defects (C49, C51), a timing failure that passes on the Playwright MCP re-run (C54), an unreachable service (C56) and missing test data (C57) |
 
-Release `1.0.0`, environment `local-demo`, builds `sample-go`, `sample-no-go` and `sample-hold` (from `environment.properties`).
+Release `1.0.0`, environment `local-demo`, builds `sample-go`, `sample-no-go`, `sample-hold` and `sample-selected` (from `environment.properties`).
 
 ## What the results expect from the dashboard
 
@@ -16,6 +17,17 @@ Release `1.0.0`, environment `local-demo`, builds `sample-go`, `sample-no-go` an
 - **HOLD:** needs an open Jira defect labelled `C90` with priority Medium (SCRUM-7 in live Jira).
 - **NO-GO:** gives NO-GO either way. With live Playwright MCP against a shop running `BUGS=vat`, the failures are also re-run and reproduced. Without it, the 80% pass rate alone blocks the release.
 - **GO:** works with any setup.
+- **selected:** recorded from a live demo run of the five tests. What each test needs:
+
+  | Test case | Failure | Dashboard result (as in the recorded run) |
+  |---|---|---|
+  | C49 Product search is case-insensitive | heading "Desk Lamp" not visible | Known open defect, Jira label `C49` (SCRUM-5, Major) |
+  | C51 Checkout applies 19% German VAT | `#vat` text not as expected | Known open defect, Jira label `C51` (SCRUM-17, Blocker): blocks the release until waived |
+  | C54 Home page shows recommendations | `#recs` text not as expected | New, timing; passes on the Playwright MCP re-run, so counted as passed |
+  | C56 Inventory service is healthy | `ECONNREFUSED 127.0.0.1:4199` | New, inconclusive; use the **Manually verified** toggle |
+  | C57 Loyalty customer can sign in | loyalty account missing from seed data | New, inconclusive; use the **Manually verified** toggle |
+
+  Uploaded fresh, the run is **NO-GO** (unwaived blocker SCRUM-17, low pass rate). Record waivers for SCRUM-5 and SCRUM-17 and switch on **Manually verified** for C56 and C57: it becomes **GO** at a 100% pass rate. Waivers are stored per release, so waivers already recorded for release 1.0.0 apply straight away. Without those Jira issues, C49 and C51 stay "new, no Jira". The Playwright MCP results depend on the shop you re-run against.
 
 ## Regenerate
 
