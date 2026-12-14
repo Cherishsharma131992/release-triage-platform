@@ -1,4 +1,5 @@
-import { canCommentOnJira, canReportBug, displayCategory, pct, pretty, usesAI, type Assessment, type FailureRecord } from '../api';
+import { useEffect, useState } from 'react';
+import { canCommentOnJira, canReportBug, displayCategory, pct, pretty, rowStatus, usesAI, type Assessment, type FailureRecord, type RowStatus } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 
@@ -67,7 +68,19 @@ function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: 
   return <span className="muted">—</span>;
 }
 
-const impactRank ={ BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+
+type ColourFilter = 'ALL' | RowStatus;
+
+/** Row colours, in the order the filter chips show them. */
+const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
+  { status: 'REPORT_BUG', label: 'Bug to report', hint: 'New application defect reproduced by Playwright MCP: report it in Jira' },
+  { status: 'VERIFY', label: 'Verify manually', hint: 'New failure without Jira: verify the test case manually' },
+  { status: 'PASSED', label: 'Passed', hint: 'Passed in the Playwright MCP re-run or manually verified' },
+  { status: 'OTHER', label: 'Tracked in Jira / other', hint: 'Known open Jira defect or already reported' },
+];
+
+const PAGE_SIZES = [10, 25, 50];
 
 export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment, onChanged }: {
   a: Assessment;
@@ -78,12 +91,44 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment
   onComment: (f: FailureRecord) => void;
   onChanged: (updated: Assessment) => void;
 }) {
-  const rows = a.failures.filter((f) => matches(f, filter)).sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
+  const [colour, setColour] = useState<ColourFilter>('ALL');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
+
+  const byCategory = a.failures.filter((f) => matches(f, filter));
+  const counts = Object.fromEntries(COLOURS.map((c) => [c.status, byCategory.filter((f) => rowStatus(f) === c.status).length])) as Record<RowStatus, number>;
+  const rows = byCategory
+    .filter((f) => colour === 'ALL' || rowStatus(f) === colour)
+    .sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(page, pages - 1);
+  const visible = rows.slice(current * pageSize, (current + 1) * pageSize);
+
+  // Back to the first page when the filters, page size or assessment change.
+  useEffect(() => setPage(0), [filter, colour, pageSize, a.id]);
+
   return (
     <section className="card">
       <div className="card-head">
-        <h3>Failures ({rows.length}{filter !== 'ALL' ? ` of ${a.failures.length}` : ''})</h3>
+        <h3>Failures ({rows.length}{rows.length !== a.failures.length ? ` of ${a.failures.length}` : ''})</h3>
         {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
+      </div>
+      <div className="row-filters" role="group" aria-label="Filter by row colour" data-testid="colour-filters">
+        <button className={`chip ${colour === 'ALL' ? 'active' : ''}`} onClick={() => setColour('ALL')} data-testid="colour-ALL">
+          All <b>{byCategory.length}</b>
+        </button>
+        {COLOURS.map((c) => (
+          <button
+            key={c.status}
+            className={`chip row-${c.status} ${colour === c.status ? 'active' : ''}`}
+            onClick={() => setColour(colour === c.status ? 'ALL' : c.status)}
+            title={c.hint}
+            aria-pressed={colour === c.status}
+            data-testid={`colour-${c.status}`}
+          >
+            <span className="swatch" /> {c.label} <b>{counts[c.status]}</b>
+          </button>
+        ))}
       </div>
       <table className="table failures" data-testid="failures-table">
         <thead>
@@ -97,8 +142,11 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment
           </tr>
         </thead>
         <tbody>
-          {rows.map((f) => (
-            <tr key={f.id} onClick={() => onOpen(f)} className="clickable">
+          {visible.length === 0 && (
+            <tr><td colSpan={6} className="muted">No failures match the selected filters.</td></tr>
+          )}
+          {visible.map((f) => (
+            <tr key={f.id} onClick={() => onOpen(f)} className={`clickable row-${rowStatus(f)}`} data-status={rowStatus(f)}>
               <td>
                 <div className="mono small">{f.testCaseKey}</div>
                 <div>{f.testName}{f.businessCritical && <span className="pill crit">business-critical</span>}</div>
@@ -119,6 +167,22 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment
           ))}
         </tbody>
       </table>
+      {rows.length > PAGE_SIZES[0] && (
+        <div className="pager" data-testid="pager">
+          <span className="muted small">
+            {current * pageSize + 1}–{Math.min(rows.length, (current + 1) * pageSize)} of {rows.length}
+          </span>
+          <label className="small muted">
+            Rows per page{' '}
+            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} data-testid="page-size">
+              {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <button className="btn ghost small" onClick={() => setPage(current - 1)} disabled={current === 0} data-testid="page-prev">‹ Previous</button>
+          <span className="small" data-testid="page-info">Page {current + 1} of {pages}</span>
+          <button className="btn ghost small" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} data-testid="page-next">Next ›</button>
+        </div>
+      )}
     </section>
   );
 }
