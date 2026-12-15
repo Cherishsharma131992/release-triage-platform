@@ -14,7 +14,7 @@ Release `1.0.0`, environment `local-demo`, builds `sample-go`, `sample-no-go`, `
 ## What the results expect from the dashboard
 
 - **Test cases:** the results link to the **TestRail** keys C60–C90 (`npm run testrail:import`), so run the dashboard with `TCM_ADAPTER=testrail`. With other TCM settings, failures aren't matched to test cases: MCP can't re-run them, and HOLD can become GO.
-- **HOLD:** needs an open Jira defect labelled `C90` with priority Medium (SCRUM-7 in live Jira). Without that defect, Playwright MCP reproduces the bug, the row offers "Report bug in Jira" and REL-010 still holds the release until it is reported (and then waived, REL-006).
+- **HOLD:** needs an open Jira defect labelled `C90` with priority Medium (SCRUM-7 in live Jira). Without that defect, Playwright MCP reproduces the bug, the row offers "Report bug in Jira" and REL-010 makes it NO-GO until the bug is reported; after that it is HOLD until the bug is waived (REL-006).
 - **NO-GO:** gives NO-GO either way. With live Playwright MCP against a shop running `BUGS=vat`, the failures are also re-run and reproduced. Without it, the 80% pass rate alone blocks the release.
 - **GO:** works with any setup.
 - **selected:** recorded from a live demo run of the five tests. What each test needs:

@@ -26,17 +26,24 @@ unmarking re-applies the policy to the stored assessment (no re-run); a new
 assessment of the same execution keeps the mark when the failure's error
 signature is unchanged.
 
-**Unreported bugs (REL-010, HOLD):** a new application defect that
+**Unreported bugs (REL-010, NO-GO):** a new application defect that
 Playwright MCP reproduced and nobody has reported yet (the "Report bug in
-Jira" rows) holds the release, whatever the test's priority. Without this, a
-normal-priority failure could still be GO at 90% pass rate and low risk,
-because REL-003 only covers business-critical and High/Critical tests.
-Once reported, the bug is a known open defect, and REL-006 keeps the HOLD
-until it has a business waiver.
+Jira" rows) makes the release NO-GO, whatever the test's priority. Without
+this, a normal-priority failure could still be GO at 90% pass rate and low
+risk, because REL-003 only covers business-critical and High/Critical tests.
+
+**Known open defects without a waiver (REL-002 and REL-006, HOLD):** an
+open Jira defect that has no business waiver holds the release, whatever its
+severity. REL-002 covers blocking defects (Blocker/Critical or Highest
+priority), REL-006 covers the others. REL-004 (business-critical
+functionality) leaves out failures tracked by an open Jira defect, so a
+known defect on a business-critical test is HOLD, not NO-GO. The pass rate
+(REL-001) and the risk score (REL-005) can still make it NO-GO, because
+unwaived failures count as failed.
 
 **Outstanding validation / approvals** lists the HOLD-rule findings plus
 every open blocking defect without a waiver ("needs a business waiver or a
-fix"); such a defect is also listed as a release blocker.
+fix").
 
 **Crucially:** no AI output overrides this. The AI advises; the rulebook
 decides. Every criterion links to the evidence it used so the decision is

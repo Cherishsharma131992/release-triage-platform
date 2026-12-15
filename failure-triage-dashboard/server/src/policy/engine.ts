@@ -35,7 +35,8 @@ const CHECK_DESCRIPTIONS: Record<CheckId, string> = {
   'min-pass-rate': 'Execution pass rate must meet the minimum threshold.',
   'no-unwaived-blocking-defects': 'No open defect at blocking severity/priority may remain without an approved waiver.',
   'no-validated-high-impact-new-defects': 'No new application defect, reproduced via Playwright, may affect a business-critical or high-priority test.',
-  'business-critical-functionality-passed': 'Business-critical test cases must not fail due to application defects (unless waived).',
+  'business-critical-functionality-passed':
+    'Business-critical test cases must not fail due to application defects that are not tracked by an open Jira defect (those need a waiver or a fix).',
   'risk-within-threshold': 'Aggregated release risk score must not exceed the approved organisational threshold.',
   'known-defects-approved': 'Every open Jira defect affecting this run must have an approved business waiver.',
   'critical-validation-complete': 'All required failure validation must be complete and conclusive.',
@@ -146,7 +147,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       return {
         passed: defects.length === 0,
         details: defects.length ? `${defects.length} unwaived blocking defect(s).` : 'No unwaived blocking defects.',
-        evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]`),
+        evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]: needs a business waiver or a fix`),
         subjects: defects.map((f) => f.id),
       };
     },
@@ -168,7 +169,8 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
     },
     'business-critical-functionality-passed': () => {
       const hits = ctx.failures.filter(
-        (f) => f.businessCritical && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && !f.waiver && !isManuallyVerified(f),
+        // A failure tracked by an open Jira defect is judged by the defect rules (REL-002 / REL-006: waiver or fix).
+        (f) => f.businessCritical && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && !openDefect(f) && !f.waiver && !isManuallyVerified(f),
       );
       return {
         passed: hits.length === 0,
@@ -300,7 +302,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       manuallyVerifiedCountedAsPassed: verifiedCounted,
       criteria,
       blockers: summarize('NO_GO'),
-      // HOLD-rule findings, plus blocking defects that are waiting for a business waiver (they are also release blockers).
+      // HOLD-rule findings, plus blocking defects waiting for a business waiver (also when the blocking-defect rule is a NO-GO rule).
       outstandingValidations: unique([
         ...summarize('HOLD'),
         ...unwaivedBlockingDefects().map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]: needs a business waiver or a fix`),
