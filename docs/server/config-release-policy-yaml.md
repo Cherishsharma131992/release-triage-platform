@@ -19,6 +19,9 @@ REL-010 (`new-application-defects-reported`, NO_GO): every new application
 defect reproduced by Playwright MCP must be reported in Jira, whatever the
 test priority.
 
+REL-011 (`different-failures-verified`, NO_GO): every new failure whose
+Playwright MCP re-run failed differently must be manually verified.
+
 REL-002 (`no-unwaived-blocking-defects`) is HOLD: an open blocking defect
 without a business waiver holds the release, like a non-blocking one
 (REL-006). Set its `onFail` to `NO_GO` to block the release instead.

@@ -83,3 +83,7 @@ rules:
     check: new-application-defects-reported
     name: Reproduced new application defects are reported in Jira
     onFail: NO_GO            # "Report bug in Jira" rows
+  - id: REL-011
+    check: different-failures-verified
+    name: Different failures on Playwright MCP re-run are manually verified
+    onFail: NO_GO            # "Different failure" rows without the Manually verified toggle

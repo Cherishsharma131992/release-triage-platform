@@ -42,6 +42,8 @@ const CHECK_DESCRIPTIONS: Record<CheckId, string> = {
   'critical-validation-complete': 'All required failure validation must be complete and conclusive.',
   'integrations-available': 'TCM, automation results, Jira and Playwright MCP data must be available.',
   'sufficient-evidence': 'AI confidence on business-critical failures must meet the minimum threshold.',
+  'different-failures-verified':
+    'Every new failure whose Playwright MCP re-run failed differently from the original must be manually verified, whatever the test priority.',
   'new-application-defects-reported':
     'Every new application defect reproduced by Playwright MCP must be reported in Jira (then waived or fixed), whatever the test priority.',
 };
@@ -244,6 +246,21 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
           ? `${hits.length} reproduced application defect(s) not yet reported in Jira.`
           : 'All reproduced application defects are reported in Jira.',
         evidence: hits.map((f) => `${label(f)} — reproduced via Playwright MCP, report the bug in Jira`),
+        subjects: hits.map((f) => f.id),
+      };
+    },
+    'different-failures-verified': () => {
+      // "Different failure" in the Re-validation column: the re-run neither confirmed nor cleared the original failure,
+      // so a person must check it (the "Manually verified" toggle). Jira-tracked failures are left to the defect rules.
+      const hits = ctx.failures.filter(
+        (f) => f.category === 'NEW_NO_JIRA' && f.validation.status === 'DIFFERENT_FAILURE' && !isManuallyVerified(f),
+      );
+      return {
+        passed: hits.length === 0,
+        details: hits.length
+          ? `${hits.length} failure(s) with a different failure on the Playwright MCP re-run, not manually verified.`
+          : 'All failures with a different failure on re-run are manually verified, or none exist.',
+        evidence: hits.map((f) => `${label(f)} — different failure on Playwright MCP re-run, not manually verified`),
         subjects: hits.map((f) => f.id),
       };
     },

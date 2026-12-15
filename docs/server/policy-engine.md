@@ -32,6 +32,11 @@ Jira" rows) makes the release NO-GO, whatever the test's priority. Without
 this, a normal-priority failure could still be GO at 90% pass rate and low
 risk, because REL-003 only covers business-critical and High/Critical tests.
 
+**Different failure on re-run (REL-011, NO-GO):** a new failure without
+Jira whose Playwright MCP re-run failed with a different error ("Different
+failure" in the Re-validation column) makes the release NO-GO until someone
+marks it as manually verified, whatever the test's priority.
+
 **Known open defects without a waiver (REL-002 and REL-006, HOLD):** an
 open Jira defect that has no business waiver holds the release, whatever its
 severity. REL-002 covers blocking defects (Blocker/Critical or Highest
