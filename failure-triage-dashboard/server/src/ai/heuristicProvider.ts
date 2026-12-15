@@ -253,10 +253,7 @@ export class HeuristicProvider implements AIProvider {
       `Failure triage: ${knownOpenDefectCount(categoryCounts)} known open Jira defect(s), ` +
         `${categoryCounts.newWithoutJira} new failure(s) without Jira (${categoryCounts.potentialGenuineDefects} probable genuine defect(s), ` +
         `${categoryCounts.automationOrFlaky} automation/flaky, ${categoryCounts.environment} environment, ${categoryCounts.testData} test data, ${categoryCounts.inconclusive} inconclusive).`,
-    );
-    parts.push(
-      `The decision was computed by the deterministic policy engine (${decision.policy.name} v${decision.policy.version}, hash ${decision.policy.hash}); this narrative explains it and does not change it.`,
-    );
+    );
     return parts.join('\n\n');
   }
 }

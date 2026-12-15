@@ -1,4 +1,4 @@
-import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, knownOpenDefectCount, manuallyVerifiedNote, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
+import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
@@ -102,7 +102,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
     <div class="box"><h3>Accepted risks (waivers)</h3>${list(d.acceptedRisks)}</div>
   </div>
   <h3>Decision explanation</h3>
-  ${list([...d.explanation.split(/\n\s*\n/).map((p) => p.trim().replace(/^[-*•]\s+/, '')).filter(Boolean), verifiedNote].filter((x): x is string => !!x))}
+  ${list([...explanationParagraphs(d.explanation), verifiedNote].filter((x): x is string => !!x))}
   ${d.businessCriticalImpacted.length ? `<p><b>Business-critical tests impacted:</b> ${esc(d.businessCriticalImpacted.join(', '))}</p>` : ''}
 
   <h2>Release health</h2>

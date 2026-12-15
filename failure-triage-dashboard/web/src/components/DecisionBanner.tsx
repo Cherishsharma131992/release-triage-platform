@@ -1,5 +1,5 @@
 import { decisionLabel, type Assessment } from '../api';
-import { manuallyVerifiedNote } from '../../../contracts/domain';
+import { explanationParagraphs, manuallyVerifiedNote } from '../../../contracts/domain';
 
 export function DecisionBanner({ a }: { a: Assessment }) {
   const d = a.decision;
@@ -45,11 +45,7 @@ export function DecisionBanner({ a }: { a: Assessment }) {
       <details className="explanation" open>
         <summary>Decision explanation</summary>
         <ul>
-          {d.explanation
-            .split(/\n\s*\n/)
-            .map((p) => p.trim().replace(/^[-*•]\s+/, ''))
-            .filter(Boolean)
-            .map((p, i) => <li key={i}>{p}</li>)}
+          {explanationParagraphs(d.explanation).map((p, i) => <li key={i}>{p}</li>)}
           {verifiedNote && <li data-testid="manually-verified-note">{verifiedNote}</li>}
         </ul>
       </details>
