@@ -442,6 +442,8 @@ export interface AuditInfo {
   analysisStartedAt: string;
   analysisCompletedAt: string;
   durationMs: number;
+  /** How many times Playwright MCP re-ran each eligible failure (chosen at upload, else the policy's `validation.attempts`). */
+  mcpAttempts?: number;
 }
 
 export interface Assessment {

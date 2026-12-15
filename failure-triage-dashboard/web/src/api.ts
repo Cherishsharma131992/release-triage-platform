@@ -47,8 +47,9 @@ export const uploads = {
       headers: { 'content-type': 'application/octet-stream' },
       body: file,
     }).then((r) => json<void>(r)),
-  complete: (uploadId: string) =>
-    post(`/api/uploads/${uploadId}/complete`).then((r) => json<{ executionId: string; validation: UploadValidation }>(r)),
+  /** `mcpAttempts`: the "Retry count for Playwright MCP" (1–3), how many times each eligible failure is re-run. */
+  complete: (uploadId: string, mcpAttempts: number) =>
+    post(`/api/uploads/${uploadId}/complete`, { mcpAttempts }).then((r) => json<{ executionId: string; validation: UploadValidation }>(r)),
   discard: (uploadId: string) => fetch(`/api/uploads/${uploadId}`, { method: 'DELETE' }).catch(() => undefined),
   progress: (executionId: string) => fetch(`/api/executions/${encodeURIComponent(executionId)}/progress`).then((r) => json<AssessmentProgress>(r)),
 };

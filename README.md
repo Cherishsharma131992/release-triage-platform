@@ -149,7 +149,7 @@ failure-triage-dashboard/
 
 Use **Upload Allure results** in the dashboard header when a run did not come from a connected CI folder:
 
-1. Pick the `allure-results` folder written by the test run, or a .zip of it. Optionally set the release, environment and build; otherwise they come from the run's `environment.properties` and `executor.json`.
+1. Pick the `allure-results` folder written by the test run, or a .zip of it. Optionally set the release, environment and build; otherwise they come from the run's `environment.properties` and `executor.json`. Choose the **Retry count for Playwright MCP** (1, 2 or 3; default 1): each failure approved for revalidation is re-run that many times. Assessing the same upload again keeps that count. Runs from CI or the webhook use the policy's `validation.attempts`. With 1 attempt, a flaky failure can't show up as intermittent; choose 2 or 3 to detect that.
 2. The upload is validated. It needs `*-result.json` files with a name and a status, and a generated HTML report is rejected with a hint. The dialog shows the test counts and warnings, such as failures without a test case link, which cannot be re-run through Playwright MCP.
 3. The run is assessed like any CI run, and the dialog shows each step live: test cases → history and Jira → classification and **Playwright MCP re-runs** → release policy → **GO / NO-GO / HOLD**. **View assessment** then opens it.
 

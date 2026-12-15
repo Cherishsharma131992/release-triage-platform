@@ -79,12 +79,21 @@ function computeHealth(results: TestResult[]): ReleaseHealth {
 }
 
 /** Runs the end-to-end triage pipeline for one automation execution and persists the assessment. */
+export interface AssessOptions {
+  /** Playwright MCP re-runs per eligible failure (the "Retry count for Playwright MCP" chosen at upload). */
+  mcpAttempts?: number;
+}
+
 export class AssessmentService {
   private readonly running = new Map<string, Promise<Assessment>>();
 
   constructor(private readonly deps: AssessmentDeps) {}
 
-  assess(executionId: string): Promise<Assessment> {
+  /**
+   * Assesses an execution. `mcpAttempts` sets how many times Playwright MCP re-runs each eligible failure; without it, a
+   * re-assessment keeps the count of the execution's previous assessment (e.g. the one chosen at upload), else the policy's.
+   */
+  assess(executionId: string, options: AssessOptions = {}): Promise<Assessment> {
     const inflight = this.running.get(executionId);
     if (inflight) return inflight;
     const now = new Date().toISOString();
@@ -98,7 +107,7 @@ export class AssessmentService {
       if (detail !== undefined) progress.details[step] = detail;
       progress.updatedAt = new Date().toISOString();
     };
-    const p = this.run(executionId, report)
+    const p = this.run(executionId, report, options)
       .then((a) => {
         Object.assign(progress, { state: 'DONE', step: null, assessmentId: a.id, decision: a.decision.decision, updatedAt: new Date().toISOString() });
         return a;
@@ -119,9 +128,10 @@ export class AssessmentService {
 
   private readonly progressById = new Map<string, AssessmentProgress>();
 
-  private async run(executionId: string, report: (step: AssessmentStep, detail?: string) => void): Promise<Assessment> {
+  private async run(executionId: string, report: (step: AssessmentStep, detail?: string) => void, options: AssessOptions): Promise<Assessment> {
     const { adapters, ai, store } = this.deps;
     const policy = this.deps.policy();
+    const mcpAttempts = options.mcpAttempts ?? this.previousAssessment(executionId)?.audit.mcpAttempts ?? policy.validation.attempts;
     const startedAt = new Date();
     const integrations = new IntegrationTracker();
     report('RESULTS', 'Reading the automation results and checking integrations…');
@@ -268,7 +278,7 @@ export class AssessmentService {
           adapters.revalidation,
           { executionId, testCase: p.testCase, errorMessage: r.errorMessage, stackTrace: r.stackTrace, originalSignature: p.fingerprint.signature },
           {
-            attempts: policy.validation.attempts,
+            attempts: mcpAttempts,
             similarityThreshold: policy.validation.reproductionSimilarityThreshold,
             onAttempt: (attempt, total) => report('TRIAGE', `Re-running ${which} through Playwright MCP: attempt ${attempt} of ${total}…`),
           },
@@ -375,6 +385,7 @@ export class AssessmentService {
         analysisStartedAt: startedAt.toISOString(),
         analysisCompletedAt: completedAt.toISOString(),
         durationMs: completedAt.getTime() - startedAt.getTime(),
+        mcpAttempts,
       },
     };
     store.saveAssessment(assessment);
@@ -454,9 +465,14 @@ export class AssessmentService {
    * Keeps manual verifications from the latest earlier assessment of the same execution: same failure, same error
    * signature, still new without Jira. A re-run assessment should not silently drop a person's verification.
    */
-  private carryOverManualVerification(executionId: string, failures: FailureRecord[]): void {
+  /** The latest saved assessment of this execution, if any. */
+  private previousAssessment(executionId: string): Assessment | null {
     const previous = this.deps.store.listAssessments().find((x) => x.executionId === executionId);
-    const prev = previous && this.deps.store.getAssessment(previous.id);
+    return (previous && this.deps.store.getAssessment(previous.id)) ?? null;
+  }
+
+  private carryOverManualVerification(executionId: string, failures: FailureRecord[]): void {
+    const prev = this.previousAssessment(executionId);
     if (!prev) return;
     const byId = new Map(prev.failures.filter((f) => isManuallyVerified(f)).map((f) => [f.id, f]));
     for (const f of failures) {
