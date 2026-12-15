@@ -50,7 +50,7 @@ rules:
   - id: REL-002
     check: no-unwaived-blocking-defects
     name: No unresolved release-blocking defects
-    onFail: NO_GO
+    onFail: HOLD             # known open defect: HOLD until waived or fixed
   - id: REL-003
     check: no-validated-high-impact-new-defects
     name: No validated high-impact new application defects
@@ -82,4 +82,4 @@ rules:
   - id: REL-010
     check: new-application-defects-reported
     name: Reproduced new application defects are reported in Jira
-    onFail: HOLD
+    onFail: NO_GO            # "Report bug in Jira" rows

@@ -70,12 +70,12 @@ describe('reproduced application defect not reported in Jira (REL-010)', () => {
     integrations: [],
   });
 
-  it('holds the release while the bug is waiting for "Report bug in Jira", even at 90% and low risk', () => {
+  it('is NO-GO while the bug is waiting for "Report bug in Jira", even at 90% and low risk', () => {
     const { decision } = evaluatePolicy(policy, ctx(c90));
     expect(decision.passRate).toBe(90);
-    expect(decision.decision).toBe('HOLD');
+    expect(decision.decision).toBe('NO_GO');
     expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-010']);
-    expect(decision.outstandingValidations).toEqual([
+    expect(decision.blockers).toEqual([
       'C90 Product search is case-insensitive — reproduced via Playwright MCP, report the bug in Jira',
     ]);
   });
@@ -174,10 +174,24 @@ describe('waived defects', () => {
     expect(decision.decision).toBe('NO_GO');
   });
 
-  it('lists an unwaived blocking defect as a blocker and as waiting for approval', () => {
+  it('holds an unwaived known open defect, even a Blocker on a business-critical test', () => {
+    const one = {
+      ...ctx(false),
+      health: { total: 10, passed: 9, failed: 1, broken: 0, skipped: 0, executed: 10, passRate: 90 },
+      failures: [known('f1', 'C76', 'SCRUM-8', false)],
+    };
+    const { decision } = evaluatePolicy(parsePolicy(policyText), one);
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-002']);
+    expect(decision.decision).toBe('HOLD');
+    expect(decision.blockers).toEqual([]);
+    expect(decision.outstandingValidations).toEqual(['SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]: needs a business waiver or a fix']);
+  });
+
+  it('lists unwaived blocking defects as waiting for approval; pass rate and risk can still make it NO-GO', () => {
     const { decision } = evaluatePolicy(parsePolicy(policyText), ctx(false));
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-001', 'REL-002', 'REL-005']);
     expect(decision.decision).toBe('NO_GO');
-    expect(decision.blockers).toContain('SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]');
+    expect(decision.blockers.join()).not.toContain('SCRUM-8');
     expect(decision.outstandingValidations).toEqual([
       'SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]: needs a business waiver or a fix',
       'SCRUM-9 (Blocker/Highest, To Do) — VAT wrong (C77) [C77]: needs a business waiver or a fix',
