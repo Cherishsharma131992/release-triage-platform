@@ -1,4 +1,4 @@
-import { displayCategory, isManuallyVerified, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
+import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, knownOpenDefectCount, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { errorHeadline } from '../pipeline/bugReport';
 
@@ -30,6 +30,8 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   const failedCriteria = d.criteria.filter((c) => !c.passed);
   const rerun = a.failures.filter((f) => f.validation.attempts.length > 0);
   const passedOnRerun = rerun.filter((f) => f.validation.status === 'NOT_REPRODUCED');
+  const bugVerified = rerun.filter(bugVerifiedByPlaywrightMcp);
+  const stillFailing = rerun.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
   const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
   const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
   const ids = (fs: FailureRecord[]) => (fs.length ? fs.map((f) => esc(f.testCaseKey ?? f.testName)).join(', ') : '<span class="muted">None</span>');
@@ -125,7 +127,8 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
         <tr><th>Test case IDs and count of not approved for Playwright revalidation</th><td><b>${notApproved.length}</b> <span class="small">${ids(notApproved)}</span></td></tr>
         <tr><th>Test case IDs and count of executed scenarios in Playwright MCP</th><td><b>${rerun.length}</b> <span class="small">${ids(rerun)}</span></td></tr>
         <tr><th>Passed on Playwright MCP re-run</th><td><b>${passedOnRerun.length}</b> <span class="small">${ids(passedOnRerun)}</span></td></tr>
-        <tr><th>Still failing, need human validation</th><td><b>${rerun.length - passedOnRerun.length}</b> <span class="small">${ids(rerun.filter((f) => f.validation.status !== 'NOT_REPRODUCED'))}</span></td></tr>
+        <tr><th>Bug verified by Playwright MCP</th><td><b>${bugVerified.length}</b> <span class="small">${ids(bugVerified)}</span></td></tr>
+        <tr><th>Still failing, need human validation</th><td><b>${stillFailing.length}</b> <span class="small">${ids(stillFailing)}</span></td></tr>
       </tbody></table>
     </div>
     <div>
