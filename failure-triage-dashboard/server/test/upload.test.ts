@@ -150,6 +150,57 @@ describe('Allure results upload', () => {
     expect(notZip.body.error).toMatch(/Could not read results\.zip: not a valid \.zip file/);
   });
 
+  describe('retry count for Playwright MCP', () => {
+    // SHOP-T405 is approved for Playwright MCP re-execution (SHOP-T110 is not).
+    const FILES = { ...RESULTS, 'a4-result.json': result('a4', 'Place order with saved card', 'failed', 'SHOP-T405', 'Payment declined: saved card token rejected') };
+    const uploadAndAssess = async (app: ReturnType<typeof createApp>, complete: object | undefined) => {
+      const { body: created } = await request(app).post('/api/uploads').send({}).expect(201);
+      for (const [name, content] of Object.entries(FILES)) {
+        await request(app).put(`/api/uploads/${created.uploadId}/files/${name}`).set('content-type', 'text/plain').send(content).expect(204);
+      }
+      const req = request(app).post(`/api/uploads/${created.uploadId}/complete`);
+      const { body: done } = await (complete ? req.send(complete) : req).expect(202);
+      const progress = await waitForDone(app, done.executionId);
+      return (await request(app).get(`/api/assessments/${progress.assessmentId}`).expect(200)).body as Assessment;
+    };
+    const rerunAttempts = (a: Assessment) => a.failures.filter((f) => f.validation.attempts.length > 0).map((f) => f.validation.attempts.length);
+
+    it('re-runs each eligible failure once by default', async () => {
+      const a = await uploadAndAssess(createApp(testContext()), undefined);
+      expect(rerunAttempts(a).length).toBeGreaterThan(0);
+      expect(rerunAttempts(a).every((n) => n === 1)).toBe(true);
+      expect(a.audit.mcpAttempts).toBe(1);
+    });
+
+    it('re-runs each eligible failure the chosen number of times, and keeps it when the run is assessed again', async () => {
+      const ctx = testContext();
+      const app = createApp(ctx);
+      for (const n of [2, 3]) {
+        const a = await uploadAndAssess(app, { mcpAttempts: n });
+        expect(rerunAttempts(a).length).toBeGreaterThan(0);
+        expect(rerunAttempts(a).every((x) => x === n)).toBe(true);
+        expect(a.audit.mcpAttempts).toBe(n);
+        const { body: again } = await request(app).post('/api/assessments').send({ executionId: a.execution.executionId }).expect(201);
+        expect(again.id).not.toBe(a.id);
+        expect(rerunAttempts(again).every((x: number) => x === n)).toBe(true);
+      }
+    });
+
+    it('refuses a retry count other than 1, 2 or 3', async () => {
+      const app = createApp(testContext());
+      const { body: created } = await request(app).post('/api/uploads').send({}).expect(201);
+      for (const [name, content] of Object.entries(FILES)) {
+        await request(app).put(`/api/uploads/${created.uploadId}/files/${name}`).set('content-type', 'text/plain').send(content).expect(204);
+      }
+      for (const mcpAttempts of [0, 4, 1.5]) {
+        const res = await request(app).post(`/api/uploads/${created.uploadId}/complete`).send({ mcpAttempts }).expect(400);
+        expect(res.body.error).toMatch(/Retry count for Playwright MCP must be 1, 2 or 3|integer/);
+      }
+      // The upload is untouched and can still be completed.
+      await request(app).post(`/api/uploads/${created.uploadId}/complete`).send({ mcpAttempts: 2 }).expect(202);
+    });
+  });
+
   it('refuses unsafe file names and unknown uploads', async () => {
     const app = createApp(testContext());
     const { body } = await request(app).post('/api/uploads').send({}).expect(201);

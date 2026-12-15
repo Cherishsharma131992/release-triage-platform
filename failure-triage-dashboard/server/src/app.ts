@@ -46,7 +46,13 @@ const WaiverInput = z.object({
 /** Readable validation messages, e.g. "Justification must be at least 10 characters …". */
 const zodDetails = (err: z.ZodError) => err.issues.map((i) => i.message);
 
-const ExecutionInput = z.object({ executionId: z.string().min(1) });
+/** "Retry count for Playwright MCP": how many times Playwright MCP re-runs each eligible failure. */
+const McpAttempts = z.number().int().min(1, 'Retry count for Playwright MCP must be 1, 2 or 3').max(3, 'Retry count for Playwright MCP must be 1, 2 or 3');
+
+const ExecutionInput = z.object({ executionId: z.string().min(1), mcpAttempts: McpAttempts.optional() });
+
+/** Upload completion: the retry count chosen in the upload dialog, 1 by default. */
+const UploadCompleteInput = z.object({ mcpAttempts: McpAttempts.default(1) });
 
 const UploadInput = z.object({
   release: z.string().max(80).optional(),
@@ -107,8 +113,9 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
 
   /** Validates the uploaded results, publishes them as an execution and starts its assessment (Playwright MCP included). */
   app.post('/api/uploads/:uploadId/complete', (req, res) => {
+    const { mcpAttempts } = UploadCompleteInput.parse(req.body ?? {});
     const { executionId, validation } = uploads.complete(req.params.uploadId);
-    service.assess(executionId).catch((err) => console.error(`[upload] assessment of ${executionId} failed: ${(err as Error).message}`));
+    service.assess(executionId, { mcpAttempts }).catch((err) => console.error(`[upload] assessment of ${executionId} failed: ${(err as Error).message}`));
     res.status(202).json({ executionId, validation, progress: service.progress(executionId) });
   });
 
@@ -162,14 +169,14 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   });
 
   app.post('/api/assessments', wrap(async (req, res) => {
-    const { executionId } = ExecutionInput.parse(req.body);
-    res.status(201).json(await service.assess(executionId));
+    const { executionId, mcpAttempts } = ExecutionInput.parse(req.body);
+    res.status(201).json(await service.assess(executionId, { mcpAttempts }));
   }));
 
   /** Called by CI / Allure when an automation execution completes (FR-01). */
   app.post('/api/webhooks/execution-completed', wrap(async (req, res) => {
-    const { executionId } = ExecutionInput.parse(req.body);
-    const a = await service.assess(executionId);
+    const { executionId, mcpAttempts } = ExecutionInput.parse(req.body);
+    const a = await service.assess(executionId, { mcpAttempts });
     res.status(202).json({ assessmentId: a.id, decision: a.decision.decision });
   }));
 

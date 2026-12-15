@@ -13,6 +13,8 @@ const STEP_LABELS: Record<AssessmentStep, string> = {
 };
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** "Retry count for Playwright MCP" choices; 1 is selected by default. */
+const MCP_ATTEMPT_OPTIONS = [1, 2, 3] as const;
 const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const ICON: Record<StepState, string> = { pending: '○', running: '◐', done: '✓', failed: '✕' };
 
@@ -32,6 +34,7 @@ function Step({ state, title, children }: { state: StepState; title: string; chi
 export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAssessed: (assessmentId: string) => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [meta, setMeta] = useState({ release: '', environment: '', build: '' });
+  const [mcpAttempts, setMcpAttempts] = useState(1);
   const [phase, setPhase] = useState<Phase>('select');
   const [sent, setSent] = useState(0);
   const [error, setError] = useState<{ message: string; details: string[]; step: 'upload' | 'validate' | 'assess' } | null>(null);
@@ -84,7 +87,7 @@ export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAs
       };
       await Promise.all(Array.from({ length: 4 }, worker));
       step = 'validate';
-      const done = await uploads.complete(uploadId);
+      const done = await uploads.complete(uploadId, mcpAttempts);
       setValidation(done.validation);
       setPhase('assessing');
       await follow(done.executionId);
@@ -160,6 +163,18 @@ export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAs
               <label>Environment <input value={meta.environment} placeholder="from environment.properties" onChange={(e) => setMeta({ ...meta, environment: e.target.value })} /></label>
               <label>Build <input value={meta.build} placeholder="optional" onChange={(e) => setMeta({ ...meta, build: e.target.value })} /></label>
             </div>
+            <fieldset className="retry-count" data-testid="mcp-retry-count">
+              <legend>Retry count for Playwright MCP</legend>
+              <div className="segmented" role="radiogroup">
+                {MCP_ATTEMPT_OPTIONS.map((n) => (
+                  <label key={n} className={mcpAttempts === n ? 'on' : ''}>
+                    <input type="radio" name="mcp-attempts" value={n} checked={mcpAttempts === n} onChange={() => setMcpAttempts(n)} />
+                    {n}
+                  </label>
+                ))}
+              </div>
+              <span className="muted small">Each failure approved for revalidation is re-run {mcpAttempts === 1 ? 'once' : `${mcpAttempts} times`}.</span>
+            </fieldset>
           </>
         )}
 
