@@ -26,6 +26,14 @@ unmarking re-applies the policy to the stored assessment (no re-run); a new
 assessment of the same execution keeps the mark when the failure's error
 signature is unchanged.
 
+**Unreported bugs (REL-010, HOLD):** a new application defect that
+Playwright MCP reproduced and nobody has reported yet (the "Report bug in
+Jira" rows) holds the release, whatever the test's priority. Without this, a
+normal-priority failure could still be GO at 90% pass rate and low risk,
+because REL-003 only covers business-critical and High/Critical tests.
+Once reported, the bug is a known open defect, and REL-006 keeps the HOLD
+until it has a business waiver.
+
 **Outstanding validation / approvals** lists the HOLD-rule findings plus
 every open blocking defect without a waiver ("needs a business waiver or a
 fix"); such a defect is also listed as a release blocker.
