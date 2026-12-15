@@ -129,6 +129,17 @@ export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validatio
 export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'manualVerification'>): boolean =>
   canManuallyVerify(f) && !!f.manualVerification;
 
+/** Policy-engine footers that older explanations end with; no longer shown. */
+const EXPLANATION_FOOTERS = [/^The decision was computed by the deterministic policy engine\b/, /^\(Decision computed by policy .*\)$/];
+
+/** The decision explanation as display paragraphs (bullet markers stripped, policy-engine footers of saved assessments left out). */
+export function explanationParagraphs(explanation: string): string[] {
+  return explanation
+    .split(/\n\s*\n/)
+    .map((p) => p.trim().replace(/^[-*•]\s+/, ''))
+    .filter((p) => p && !EXPLANATION_FOOTERS.some((re) => re.test(p)));
+}
+
 /**
  * Decision-explanation line naming the test cases a person marked as manually verified (null when there are none).
  * Built from the data, not by the AI, so the IDs are always complete.
