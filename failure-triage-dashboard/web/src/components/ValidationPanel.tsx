@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Assessment, FailureRecord } from '../api';
-import { displayCategory } from '../../../contracts/domain';
+import { bugVerifiedByPlaywrightMcp, displayCategory } from '../../../contracts/domain';
 
 const id = (f: FailureRecord) => f.testCaseKey ?? f.testName;
 
@@ -20,7 +20,9 @@ function Ids({ items, tone, why }: { items: FailureRecord[]; tone?: string; why?
 export function ValidationPanel({ a }: { a: Assessment }) {
   const executed = a.failures.filter((f) => f.validation.attempts.length > 0);
   const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
-  const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED');
+  // Reproduced application defects are confirmed bugs (report them in Jira), so they don't need human validation.
+  const bugVerified = executed.filter(bugVerifiedByPlaywrightMcp);
+  const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
   const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
   // New failures Playwright MCP could not re-run: test case not approved for revalidation (or not mapped / revalidation disabled).
   const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
@@ -30,6 +32,7 @@ export function ValidationPanel({ a }: { a: Assessment }) {
     ['Test case IDs and count of not approved for Playwright revalidation', <><b>{notApproved.length}</b> <Ids items={notApproved} tone="na" why={(f) => f.validation.summary} /></>],
     ['Test case IDs and count of executed scenarios in Playwright MCP', <><b>{executed.length}</b> <Ids items={executed} /></>],
     ['Test cases passed in manual execution from Playwright MCP', <><b>{passed.length}</b> <Ids items={passed} tone="ok" /></>],
+    ['Bug verified by Playwright MCP', <><b>{bugVerified.length}</b> <Ids items={bugVerified} tone="bug" why={(f) => f.validation.summary} /></>],
     ['Test cases still failing and need human validation', <><b>{stillFailing.length}</b> <Ids items={stillFailing} tone="bad" /></>],
   ];
   return (

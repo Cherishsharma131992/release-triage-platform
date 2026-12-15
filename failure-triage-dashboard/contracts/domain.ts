@@ -107,6 +107,13 @@ export const displayCategory = (c: FailureCategory): Exclude<FailureCategory, 'N
 export const passedInPlaywrightMcp = (f: Pick<FailureRecord, 'validation'>): boolean =>
   (f.validation.attempts?.length ?? 0) > 0 && f.validation.status === 'NOT_REPRODUCED';
 
+/**
+ * Playwright MCP re-ran the test case and reproduced an application defect: the bug is confirmed, so the failure
+ * needs a Jira bug (reported or still to report), not human validation.
+ */
+export const bugVerifiedByPlaywrightMcp = (f: Pick<FailureRecord, 'validation' | 'finalAnalysis'>): boolean =>
+  (f.validation.attempts?.length ?? 0) > 0 && f.validation.status === 'REPRODUCED' && f.finalAnalysis.classification === 'APPLICATION_DEFECT';
+
 /** New application defect, reproduced by the Playwright MCP re-run, not reported yet: it should be reported in Jira. */
 export const needsBugReport = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
   !f.reportedDefect && f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && f.validation.status === 'REPRODUCED';

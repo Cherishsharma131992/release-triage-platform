@@ -42,6 +42,12 @@ describe('PDF report', () => {
     expect(row('Test case IDs and count of not approved for Playwright revalidation')).toMatch(/<b>1<\/b>.*SHOP-T512/);
     expect(row('Test case IDs and count of executed scenarios in Playwright MCP')).toMatch(/<b>6<\/b>/);
     expect(row('Test case IDs and count of executed scenarios in Playwright MCP')).not.toContain('SHOP-T512');
+    // SHOP-T405: application defect reproduced by Playwright MCP ("Report bug in Jira"): a verified bug, not human validation.
+    expect(row('Bug verified by Playwright MCP')).toMatch(/<b>1<\/b>.*SHOP-T405/);
+    expect(row('Still failing, need human validation')).not.toContain('SHOP-T405');
+    const executed = Number(/<b>(\d+)<\/b>/.exec(row('Test case IDs and count of executed scenarios in Playwright MCP'))![1]);
+    const count = (label: string) => Number(/<b>(\d+)<\/b>/.exec(row(label))![1]);
+    expect(count('Passed on Playwright MCP re-run') + count('Bug verified by Playwright MCP') + count('Still failing, need human validation')).toBe(executed);
   });
 
   it('counts "new with Jira" failures of older assessments as known open defects', async () => {
