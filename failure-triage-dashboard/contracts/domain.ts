@@ -129,6 +129,17 @@ export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validatio
 export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'manualVerification'>): boolean =>
   canManuallyVerify(f) && !!f.manualVerification;
 
+/**
+ * Decision-explanation line naming the test cases a person marked as manually verified (null when there are none).
+ * Built from the data, not by the AI, so the IDs are always complete.
+ */
+export function manuallyVerifiedNote(failures: FailureRecord[]): string | null {
+  const ids = failures.filter(isManuallyVerified).map((f) => f.testCaseKey ?? f.testName);
+  return ids.length
+    ? `Manually verified test cases (${ids.length}): ${ids.join(', ')}. They count as passed in the release criteria and add no risk.`
+    : null;
+}
+
 /** Known open defects, including NEW_WITH_JIRA failures of assessments saved before the categories were merged. */
 export const knownOpenDefectCount = (c: CategoryCounts): number => c.knownOpenDefects + (c.newWithJira ?? 0);
 

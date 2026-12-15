@@ -1,8 +1,10 @@
 import { decisionLabel, type Assessment } from '../api';
+import { manuallyVerifiedNote } from '../../../contracts/domain';
 
 export function DecisionBanner({ a }: { a: Assessment }) {
   const d = a.decision;
   const failed = d.criteria.filter((c) => !c.passed);
+  const verifiedNote = manuallyVerifiedNote(a.failures);
   return (
     <section className={`card decision decision-${d.decision}`} data-testid="decision-banner">
       <div className="decision-main">
@@ -48,6 +50,7 @@ export function DecisionBanner({ a }: { a: Assessment }) {
             .map((p) => p.trim().replace(/^[-*•]\s+/, ''))
             .filter(Boolean)
             .map((p, i) => <li key={i}>{p}</li>)}
+          {verifiedNote && <li data-testid="manually-verified-note">{verifiedNote}</li>}
         </ul>
       </details>
     </section>
