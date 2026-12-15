@@ -14,6 +14,7 @@ export const CHECKS = [
   'integrations-available',
   'sufficient-evidence',
   'new-application-defects-reported',
+  'different-failures-verified',
 ] as const;
 
 export type CheckId = (typeof CHECKS)[number];

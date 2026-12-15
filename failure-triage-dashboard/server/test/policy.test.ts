@@ -8,7 +8,7 @@ import { POLICY_PATH } from './helpers';
 describe('policy loader', () => {
   it('loads and hashes the default policy', () => {
     const p = parsePolicy(fs.readFileSync(POLICY_PATH, 'utf8'));
-    expect(p.rules).toHaveLength(10);
+    expect(p.rules).toHaveLength(11);
     expect(p.hash).toHaveLength(12);
   });
 
@@ -91,6 +91,38 @@ describe('reproduced application defect not reported in Jira (REL-010)', () => {
 
     const waived = { ...reported, waiver: { approvedBy: 'qa lead', approverRole: 'VP', expiresAt: '2099-01-01T00:00:00Z' } } as unknown as FailureRecord;
     expect(evaluatePolicy(policy, ctx(waived)).decision.decision).toBe('GO');
+  });
+});
+
+describe('different failure on Playwright MCP re-run (REL-011)', () => {
+  const policy = parsePolicy(fs.readFileSync(POLICY_PATH, 'utf8'));
+  // C56 (sample-selected): normal priority, not business-critical; the re-run failed with a different error. 9/10 passed.
+  const c56 = (verified: boolean) =>
+    ({
+      id: 'f1', resultId: 'f1', testCaseKey: 'C56', testName: 'VAT line shows on the cart', component: 'Checkout',
+      businessCritical: false, testPriority: 'Normal', status: 'failed', category: 'NEW_NO_JIRA', jira: null, waiver: null, reportedDefect: null,
+      manualVerification: verified ? { verifiedAt: '2026-12-15T10:00:00Z' } : null,
+      finalAnalysis: { classification: 'INCONCLUSIVE', confidence: 0.4 },
+      validation: { status: 'DIFFERENT_FAILURE', summary: 'Re-execution failed in 1/1 attempts with a different signature than the original.', attempts: [{ status: 'failed' }] },
+    }) as unknown as FailureRecord;
+  const ctx = (f: FailureRecord) => ({
+    release: '1.0.0',
+    health: { total: 10, passed: 9, failed: 1, broken: 0, skipped: 0, executed: 10, passRate: 90 },
+    failures: [f],
+    integrations: [],
+  });
+
+  it('is NO-GO while the test case is not manually verified, even at 90% and low risk', () => {
+    const { decision } = evaluatePolicy(policy, ctx(c56(false)));
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-011']);
+    expect(decision.decision).toBe('NO_GO');
+    expect(decision.blockers).toEqual(['C56 VAT line shows on the cart — different failure on Playwright MCP re-run, not manually verified']);
+  });
+
+  it('passes once the test case is manually verified', () => {
+    const { decision } = evaluatePolicy(policy, ctx(c56(true)));
+    expect(decision.criteria.find((c) => c.ruleId === 'REL-011')!.passed).toBe(true);
+    expect(decision.decision).toBe('GO');
   });
 });
 
