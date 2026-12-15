@@ -11,7 +11,7 @@ import type {
 } from '../../../contracts/domain';
 import type { PassRateBasis } from '../../../contracts/domain';
 import { healthAfterRerun } from '../../../contracts/health';
-import { isManuallyVerified } from '../../../contracts/domain';
+import { isManuallyVerified, needsBugReport } from '../../../contracts/domain';
 import { round } from '../util/text';
 import type { CheckId, ReleasePolicy } from './policy';
 
@@ -41,6 +41,8 @@ const CHECK_DESCRIPTIONS: Record<CheckId, string> = {
   'critical-validation-complete': 'All required failure validation must be complete and conclusive.',
   'integrations-available': 'TCM, automation results, Jira and Playwright MCP data must be available.',
   'sufficient-evidence': 'AI confidence on business-critical failures must meet the minimum threshold.',
+  'new-application-defects-reported':
+    'Every new application defect reproduced by Playwright MCP must be reported in Jira (then waived or fixed), whatever the test priority.',
 };
 
 /** Deterministic release decision engine: same inputs + same policy ⇒ same decision. */
@@ -228,6 +230,18 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical failure(s) below ${policy.thresholds.minConfidenceForCritical} confidence.` : 'Evidence sufficient.',
         evidence: hits.map((f) => `${label(f)} — confidence ${f.finalAnalysis.confidence}`),
+        subjects: hits.map((f) => f.id),
+      };
+    },
+    'new-application-defects-reported': () => {
+      // The "Report bug in Jira" failures. Once reported they are known open defects, and REL-006 asks for a waiver.
+      const hits = ctx.failures.filter(needsBugReport);
+      return {
+        passed: hits.length === 0,
+        details: hits.length
+          ? `${hits.length} reproduced application defect(s) not yet reported in Jira.`
+          : 'All reproduced application defects are reported in Jira.',
+        evidence: hits.map((f) => `${label(f)} — reproduced via Playwright MCP, report the bug in Jira`),
         subjects: hits.map((f) => f.id),
       };
     },

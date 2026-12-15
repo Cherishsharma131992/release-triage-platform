@@ -15,6 +15,10 @@ that passed on their Playwright MCP re-run count as passed) or
 Jira defect has an approved business waiver count as passed in that pass
 rate, because the business has accepted the risk.
 
+REL-010 (`new-application-defects-reported`, HOLD): every new application
+defect reproduced by Playwright MCP must be reported in Jira, whatever the
+test priority. Change `onFail` to `NO_GO` to block the release instead.
+
 **Why it exists:** The go/no-go logic lives here as data, not buried in code
 — release managers can read and change the rules without touching the
 engine. Its version and hash are stored with every decision.

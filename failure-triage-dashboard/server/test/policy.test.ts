@@ -8,7 +8,7 @@ import { POLICY_PATH } from './helpers';
 describe('policy loader', () => {
   it('loads and hashes the default policy', () => {
     const p = parsePolicy(fs.readFileSync(POLICY_PATH, 'utf8'));
-    expect(p.rules).toHaveLength(9);
+    expect(p.rules).toHaveLength(10);
     expect(p.hash).toHaveLength(12);
   });
 
@@ -38,7 +38,7 @@ describe('policy engine decision summary', () => {
   it('lists each failing test once in the release blockers, even when several rules flag it', () => {
     const { decision } = evaluatePolicy(policy, ctx);
     expect(decision.decision).toBe('NO_GO');
-    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-001', 'REL-003', 'REL-004', 'REL-005']);
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-001', 'REL-003', 'REL-004', 'REL-005', 'REL-010']);
     expect(decision.blockers).toEqual([
       'Pass rate 80% after Playwright MCP re-runs vs. required 90%.',
       'C76 German VAT on Office Chair — reproduced via Playwright MCP, no Jira defect',
@@ -50,6 +50,47 @@ describe('policy engine decision summary', () => {
       'C76 German VAT on Office Chair (Checkout)',
       'C77 German VAT on a multi-item cart (Checkout)',
     ]);
+  });
+});
+
+describe('reproduced application defect not reported in Jira (REL-010)', () => {
+  const policy = parsePolicy(fs.readFileSync(POLICY_PATH, 'utf8'));
+  // C90 (sample-hold): normal priority, not business-critical, reproduced by Playwright MCP, no Jira bug. 9/10 passed = 90%.
+  const c90 = {
+    id: 'f1', resultId: 'f1', testCaseKey: 'C90', testName: 'Product search is case-insensitive', component: 'Catalog',
+    businessCritical: false, testPriority: 'Normal', status: 'failed', category: 'NEW_NO_JIRA', jira: null, waiver: null,
+    reportedDefect: null, manualVerification: null,
+    finalAnalysis: { classification: 'APPLICATION_DEFECT', confidence: 0.8 },
+    validation: { status: 'REPRODUCED', summary: 'reproduced 3/3', attempts: [{ status: 'failed' }, { status: 'failed' }, { status: 'failed' }] },
+  } as unknown as FailureRecord;
+  const ctx = (f: FailureRecord) => ({
+    release: '1.0.0',
+    health: { total: 10, passed: 9, failed: 1, broken: 0, skipped: 0, executed: 10, passRate: 90 },
+    failures: [f],
+    integrations: [],
+  });
+
+  it('holds the release while the bug is waiting for "Report bug in Jira", even at 90% and low risk', () => {
+    const { decision } = evaluatePolicy(policy, ctx(c90));
+    expect(decision.passRate).toBe(90);
+    expect(decision.decision).toBe('HOLD');
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-010']);
+    expect(decision.outstandingValidations).toEqual([
+      'C90 Product search is case-insensitive — reproduced via Playwright MCP, report the bug in Jira',
+    ]);
+  });
+
+  it('still holds once reported (REL-006 asks for a waiver), and is GO only after the waiver', () => {
+    const issue = { key: 'SCRUM-30', summary: 'Search is case-sensitive', severity: 'Major', priority: 'Medium', status: 'To Do', statusCategory: 'To Do' };
+    const reported = {
+      ...c90, category: 'KNOWN_OPEN_DEFECT', reportedDefect: { key: 'SCRUM-30' }, jira: { issue, score: 1, method: 'TEST_CASE_LINK', reasons: [] },
+    } as unknown as FailureRecord;
+    const afterReport = evaluatePolicy(policy, ctx(reported)).decision;
+    expect(afterReport.decision).toBe('HOLD');
+    expect(afterReport.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-006']);
+
+    const waived = { ...reported, waiver: { approvedBy: 'qa lead', approverRole: 'VP', expiresAt: '2099-01-01T00:00:00Z' } } as unknown as FailureRecord;
+    expect(evaluatePolicy(policy, ctx(waived)).decision.decision).toBe('GO');
   });
 });
 

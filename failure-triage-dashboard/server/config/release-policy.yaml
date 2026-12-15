@@ -79,3 +79,7 @@ rules:
     check: sufficient-evidence
     name: Sufficient evidence for business-critical failures
     onFail: HOLD
+  - id: REL-010
+    check: new-application-defects-reported
+    name: Reproduced new application defects are reported in Jira
+    onFail: HOLD

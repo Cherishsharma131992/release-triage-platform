@@ -13,6 +13,7 @@ export const CHECKS = [
   'critical-validation-complete',
   'integrations-available',
   'sufficient-evidence',
+  'new-application-defects-reported',
 ] as const;
 
 export type CheckId = (typeof CHECKS)[number];
