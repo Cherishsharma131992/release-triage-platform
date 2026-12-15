@@ -30,6 +30,17 @@ describe('PDF report', () => {
     expect(html).toContain('SHOP-1301');
     expect(html).toContain(a.audit.policy.hash);
     expect(reportFileName(a)).toBe('release-2.14.0-build-2.14.0-rc.3-NO-GO.pdf');
+    expect(html).not.toContain('Manually verified test cases');
+  });
+
+  it('lists the manually verified test cases and their count in the decision explanation', async () => {
+    const { a } = await setup();
+    for (const key of ['SHOP-T120', 'SHOP-T215']) a.failures.find((f) => f.testCaseKey === key)!.manualVerification = { verifiedAt: '2026-12-15T10:00:00Z' };
+    // SHOP-T512 passed in Playwright MCP: a stale mark there is not a manual verification.
+    a.failures.find((f) => f.testCaseKey === 'SHOP-T512')!.manualVerification = { verifiedAt: '2026-12-15T10:00:00Z' };
+    const html = renderReportHtml(a);
+    const explanation = html.slice(html.indexOf('<h3>Decision explanation</h3>'), html.indexOf('<h2>Release health</h2>'));
+    expect(explanation).toContain('Manually verified test cases (2): SHOP-T120, SHOP-T215.');
   });
 
   it('lists known open defects, not-approved and executed test cases in the Playwright MCP validation table', async () => {
