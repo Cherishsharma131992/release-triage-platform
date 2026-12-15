@@ -11,10 +11,10 @@ const VOLATILE_PATTERNS: Array<[RegExp, string]> = [
   [/\s+/g, ' '],
 ];
 
-export function normalizeMessage(message: string): string {
+export function normalizeMessage(message: string, maxLength = 400): string {
   let out = message;
   for (const [pattern, replacement] of VOLATILE_PATTERNS) out = out.replace(pattern, replacement);
-  return out.trim().slice(0, 400);
+  return out.trim().slice(0, maxLength);
 }
 
 export function detectErrorType(message: string): string {

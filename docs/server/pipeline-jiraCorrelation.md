@@ -6,6 +6,15 @@ error text/keywords, shared components, and test-key mentions. It returns
 the best match plus how it matched and its score — or nothing if no issue is
 close enough.
 
+**Same error:** if the issue's summary or description contains the
+failure's exact error (normalised, up to Playwright's call log) and that
+error names a specific quoted value, such as `'Desk Lamp'`, the score gets a
++0.2 bonus ("Issue describes the same error"). This finds a bug that was
+reported for another test case failing the same way. For example, SCRUM-19
+was reported for C49 and matches C90. Generic errors without a quoted value,
+such as a plain timeout, get no bonus. The text-similarity floor still
+applies.
+
 **When it runs:** twice for a new failure. First with the error of the
 automation run (before Playwright MCP). If no open defect matches and the
 Playwright MCP re-run fails, again with each distinct error message of the
