@@ -1,5 +1,6 @@
 import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
+import { donutSegments, finalOutcome, sliceFigure } from '../../../contracts/finalOutcome';
 import { errorHeadline } from '../pipeline/bugReport';
 
 const esc = (s: unknown) =>
@@ -14,6 +15,28 @@ const usesAI = (provider: string) => provider !== 'builtin';
 
 function healthRow(label: string, h: ReleaseHealth): string {
   return `<tr><th>${esc(label)}</th><td>${h.total}</td><td class="good">${h.passed}</td><td class="bad">${h.failed}</td><td class="warn">${h.broken}</td><td>${h.skipped}</td><td><b>${h.passRate}%</b></td></tr>`;
+}
+
+/** Final outcome of every test case as a donut with a counted legend (top right of the report). */
+function outcomePie(a: Assessment): string {
+  const outcome = finalOutcome(a);
+  const r = 15.9155; // circumference = 100, so dash lengths are percentages
+  const segs = donutSegments(outcome)
+    .map(
+      (s) =>
+        `<circle cx="21" cy="21" r="${r}" fill="none" stroke="${s.slice.color}" stroke-width="6" pathLength="100" stroke-dasharray="${s.dashArray}" stroke-dashoffset="${s.dashOffset}" transform="rotate(-90 21 21)"><title>${esc(s.slice.label)}: ${sliceFigure(s.slice.count, outcome.total)}</title></circle>`,
+    )
+    .join('');
+  const legend = outcome.slices
+    .map(
+      (s) =>
+        `<li><span class="sw" style="background:${s.color}"></span><span>${esc(s.label)}${s.ids.length ? `<div class="muted ids">${esc(s.ids.join(', '))}</div>` : ''}</span><b>${sliceFigure(s.count, outcome.total)}</b></li>`,
+    )
+    .join('');
+  return `<div class="pie" data-testid="final-outcome-pie">
+      <svg viewBox="0 0 42 42" width="92" height="92"><circle cx="21" cy="21" r="${r}" fill="none" stroke="#e7e7e7" stroke-width="6"/>${segs}<text x="21" y="22.5" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${outcome.total}</text><text x="21" y="27.5" text-anchor="middle" font-size="3.6" fill="#64748b">test cases</text></svg>
+      <div><h3>Final outcome</h3><ul class="legend">${legend}</ul></div>
+    </div>`;
 }
 
 function jiraCell(f: FailureRecord): string {
@@ -72,6 +95,16 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   .detail td { border-bottom: 1px solid #cbd5e1; padding-top: 0; color: #334155; }
   .risk { font-size: 13px; font-weight: 700; }
   .keep { page-break-inside: avoid; }
+  .head > div:nth-child(2) { flex: 0 0 auto; }
+  .head .badge { display: inline-block; }
+  .pie { display: flex; gap: 8px; align-items: center; width: 265px; margin: 6px 0 0 auto; text-align: left; }
+  .pie svg { flex: 0 0 auto; }
+  .pie h3 { margin: 0 0 3px; }
+  .legend { list-style: none; margin: 0; padding: 0; font-size: 9.5px; }
+  .legend li { display: grid; grid-template-columns: 8px 1fr auto; gap: 5px; align-items: start; margin-bottom: 1px; }
+  .legend .sw { width: 8px; height: 8px; border-radius: 2px; margin-top: 3px; }
+  .legend .ids { font-size: 8.5px; }
+  .legend b { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .audit { margin-top: 16px; padding-top: 6px; border-top: 1px solid #cbd5e1; color: #64748b; font-size: 9px; }
 </style></head>
 <body>
@@ -92,6 +125,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
       <div class="badge ${d.decision}">${decisionLabel(d.decision)}</div>
       <p class="risk">Risk ${d.riskScore}/100 · ${esc(d.riskLevel)}</p>
       <p class="muted small">${d.criteria.length - failedCriteria.length}/${d.criteria.length} release criteria passed</p>
+      ${outcomePie(a)}
     </div>
   </div>
 
