@@ -105,3 +105,4 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .bug-options{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.bug-options.row{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}.bug-options .btn{margin-top:0;white-space:nowrap}
 .reopen-bug{background:#c2410c}.reopen-bug:hover{filter:brightness(1.08)}.report-bug-new{background:#fff}
 .reopen-issue{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:#f8fafc}.reopen-why{margin:4px 0 0;padding-left:18px}
+.group-id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-weight:600;border-bottom:1px dotted currentColor;cursor:help;text-decoration:none;color:inherit}a.group-id{color:var(--blue);cursor:pointer}

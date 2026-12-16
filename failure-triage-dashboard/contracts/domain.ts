@@ -393,6 +393,25 @@ export interface PolicyRef {
 /** Which pass rate the release policy judged. */
 export type PassRateBasis = 'AFTER_REVALIDATION' | 'AUTOMATION_RUN';
 
+/** A test case (or Jira defect) in a blocker / outstanding-validation group. */
+export interface DecisionItem {
+  /** Test case key (e.g. C56) or Jira key. */
+  id: string;
+  /** Shown on hover: the test case name (and defect summary / details). */
+  title: string;
+  url?: string | null;
+}
+
+/** Failures that block or hold the release for the same reason, listed together. */
+export interface DecisionGroup {
+  reason: string;
+  items: DecisionItem[];
+}
+
+/** "reason: C56, C57" (just the reason when there are no items, e.g. the pass-rate rule). */
+export const decisionGroupText = (g: DecisionGroup): string =>
+  g.items.length ? `${g.reason}: ${g.items.map((i) => i.id).join(', ')}` : g.reason;
+
 export interface ReleaseDecision {
   decision: Decision;
   riskScore: number;
@@ -405,8 +424,12 @@ export interface ReleaseDecision {
   /** Manually verified failures (new, no Jira) that the pass rate counted as passed. */
   manuallyVerifiedCountedAsPassed?: number;
   criteria: CriterionResult[];
+  /** Key release blockers, one line per group of failures with the same reason ("reason: C56, C57"). */
   blockers: string[];
   outstandingValidations: string[];
+  /** The same lists as groups, so the dashboard can show each test case / defect with its summary on hover (absent in older assessments). */
+  blockerGroups?: DecisionGroup[];
+  outstandingGroups?: DecisionGroup[];
   acceptedRisks: string[];
   businessCriticalImpacted: string[];
   explanation: string;

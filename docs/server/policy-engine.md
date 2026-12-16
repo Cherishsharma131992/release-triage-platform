@@ -53,3 +53,14 @@ fix").
 **Crucially:** no AI output overrides this. The AI advises; the rulebook
 decides. Every criterion links to the evidence it used so the decision is
 explainable and auditable.
+
+**Grouped summary:** Key release blockers and Outstanding validation /
+approvals list one line per reason, with the test case (or Jira) IDs it
+applies to, e.g. "Different failure on Playwright MCP re-run, not manually
+verified: C56, C57". Each failure is listed once (the first rule in policy
+order wins). The test case names and defect summaries are not written in
+the line; they are stored in `blockerGroups` / `outstandingGroups` and the
+dashboard shows them when you hover an ID (Jira IDs link to the issue).
+Rules without test cases give a short line ("Pass rate 84.8% vs. required
+90%", "Risk score 100 vs. maximum 60"). Each rule's full evidence stays in
+the criteria (PDF report).

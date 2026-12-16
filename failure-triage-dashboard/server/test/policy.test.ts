@@ -35,16 +35,23 @@ describe('policy engine decision summary', () => {
     integrations: [],
   };
 
-  it('lists each failing test once in the release blockers, even when several rules flag it', () => {
+  it('lists each failing test once in the release blockers, grouped by reason, even when several rules flag it', () => {
     const { decision } = evaluatePolicy(policy, ctx);
     expect(decision.decision).toBe('NO_GO');
     expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-001', 'REL-003', 'REL-004', 'REL-005', 'REL-010']);
     expect(decision.blockers).toEqual([
-      'Pass rate 80% after Playwright MCP re-runs vs. required 90%.',
-      'C76 German VAT on Office Chair — reproduced via Playwright MCP, no Jira defect',
-      'C77 German VAT on a multi-item cart — reproduced via Playwright MCP, no Jira defect',
-      expect.stringMatching(/^Risk score \d+(\.\d+)? vs\. maximum 60\.$/),
+      'Pass rate 80% vs. required 90%',
+      'Reproduced via Playwright MCP, no Jira defect: C76, C77',
+      expect.stringMatching(/^Risk score \d+(\.\d+)? vs\. maximum 60$/),
     ]);
+    // The test case names are kept for the hover, not written in the line.
+    expect(decision.blockerGroups![1]).toEqual({
+      reason: 'Reproduced via Playwright MCP, no Jira defect',
+      items: [
+        { id: 'C76', title: 'German VAT on Office Chair' },
+        { id: 'C77', title: 'German VAT on a multi-item cart' },
+      ],
+    });
     // Each rule still keeps its own evidence for the criteria panel.
     expect(decision.criteria.find((c) => c.ruleId === 'REL-004')!.evidence).toEqual([
       'C76 German VAT on Office Chair (Checkout)',
@@ -76,7 +83,7 @@ describe('reproduced application defect not reported in Jira (REL-010)', () => {
     expect(decision.decision).toBe('NO_GO');
     expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-010']);
     expect(decision.blockers).toEqual([
-      'C90 Product search is case-insensitive — reproduced via Playwright MCP, report the bug in Jira',
+      'Reproduced via Playwright MCP, report the bug in Jira: C90',
     ]);
   });
 
@@ -116,7 +123,17 @@ describe('different failure on Playwright MCP re-run (REL-011)', () => {
     const { decision } = evaluatePolicy(policy, ctx(c56(false)));
     expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-011']);
     expect(decision.decision).toBe('NO_GO');
-    expect(decision.blockers).toEqual(['C56 VAT line shows on the cart — different failure on Playwright MCP re-run, not manually verified']);
+    expect(decision.blockers).toEqual(['Different failure on Playwright MCP re-run, not manually verified: C56']);
+  });
+
+  it('lists several such test cases on one line, with their names only on hover', () => {
+    const c57 = { ...c56(false), id: 'f2', resultId: 'f2', testCaseKey: 'C57', testName: 'Loyalty customer can sign in' } as FailureRecord;
+    const { decision } = evaluatePolicy(policy, { ...ctx(c56(false)), failures: [c56(false), c57] });
+    expect(decision.blockers).toContain('Different failure on Playwright MCP re-run, not manually verified: C56, C57');
+    expect(decision.blockerGroups!.find((g) => g.reason.startsWith('Different failure'))!.items).toEqual([
+      { id: 'C56', title: 'VAT line shows on the cart' },
+      { id: 'C57', title: 'Loyalty customer can sign in' },
+    ]);
   });
 
   it('passes once the test case is manually verified', () => {
@@ -165,7 +182,7 @@ describe('pass rate after Playwright MCP re-runs', () => {
     const { decision } = evaluatePolicy(policy, ctx);
     expect(decision.decision).toBe('NO_GO');
     expect(decision.passRateBasis).toBe('AUTOMATION_RUN');
-    expect(decision.blockers[0]).toBe('Pass rate 0% (automation run) vs. required 90%.');
+    expect(decision.blockers[0]).toBe('Pass rate 0% vs. required 90%');
   });
 });
 
@@ -216,7 +233,7 @@ describe('waived defects', () => {
     expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-002']);
     expect(decision.decision).toBe('HOLD');
     expect(decision.blockers).toEqual([]);
-    expect(decision.outstandingValidations).toEqual(['SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]: needs a business waiver or a fix']);
+    expect(decision.outstandingValidations).toEqual(['Open blocking defect without waiver (needs a business waiver or a fix): SCRUM-8']);
   });
 
   it('lists unwaived blocking defects as waiting for approval; pass rate and risk can still make it NO-GO', () => {
@@ -225,8 +242,8 @@ describe('waived defects', () => {
     expect(decision.decision).toBe('NO_GO');
     expect(decision.blockers.join()).not.toContain('SCRUM-8');
     expect(decision.outstandingValidations).toEqual([
-      'SCRUM-8 (Blocker/Highest, To Do) — VAT wrong (C76) [C76]: needs a business waiver or a fix',
-      'SCRUM-9 (Blocker/Highest, To Do) — VAT wrong (C77) [C77]: needs a business waiver or a fix',
+      'Open blocking defect without waiver (needs a business waiver or a fix): SCRUM-8, SCRUM-9',
     ]);
+    expect(decision.outstandingGroups![0].items[0]).toMatchObject({ id: 'SCRUM-8', title: 'VAT wrong (C76) — Blocker/Highest, To Do · test C76' });
   });
 });

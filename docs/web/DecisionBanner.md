@@ -20,3 +20,8 @@ with the IDs printed in the legend. The counts come from
 The decision explanation is collapsed by default (click "Decision
 explanation" to expand it). The banner no longer shows the "x/y release
 criteria passed · Policy … · Executed …" line.
+
+Key release blockers and Outstanding validation / approvals show one line
+per reason with the IDs it applies to; hover an ID for the test case name
+(or the Jira summary, which also links to Jira). Assessments saved before
+the grouping show their old lines until they are re-evaluated.

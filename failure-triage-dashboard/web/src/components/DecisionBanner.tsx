@@ -1,5 +1,5 @@
 import { decisionLabel, type Assessment } from '../api';
-import { explanationParagraphs, manuallyVerifiedNote } from '../../../contracts/domain';
+import { explanationParagraphs, manuallyVerifiedNote, type DecisionGroup } from '../../../contracts/domain';
 import { FinalOutcomePie } from './FinalOutcomePie';
 
 export function DecisionBanner({ a }: { a: Assessment }) {
@@ -28,11 +28,11 @@ export function DecisionBanner({ a }: { a: Assessment }) {
       <div className="decision-cols">
         <div>
           <h3>Key release blockers</h3>
-          {d.blockers.length ? <ul>{d.blockers.map((b) => <li key={b}>{b}</li>)}</ul> : <p className="muted">None</p>}
+          <GroupList groups={d.blockerGroups} lines={d.blockers} testId="blockers" />
         </div>
         <div>
           <h3>Outstanding validation / approvals</h3>
-          {d.outstandingValidations.length ? <ul>{d.outstandingValidations.map((b) => <li key={b}>{b}</li>)}</ul> : <p className="muted">None</p>}
+          <GroupList groups={d.outstandingGroups} lines={d.outstandingValidations} testId="outstanding" />
         </div>
         <div>
           <h3>Accepted risks (waivers)</h3>
@@ -47,5 +47,38 @@ export function DecisionBanner({ a }: { a: Assessment }) {
         </ul>
       </details>
     </section>
+  );
+}
+
+/**
+ * One line per reason with the test case (or Jira) IDs it applies to; hovering an ID shows the test case name / defect
+ * summary. Assessments saved before the grouping only have the text lines.
+ */
+function GroupList({ groups, lines, testId }: { groups?: DecisionGroup[]; lines: string[]; testId: string }) {
+  if (!groups) return lines.length ? <ul>{lines.map((b) => <li key={b}>{b}</li>)}</ul> : <p className="muted">None</p>;
+  if (!groups.length) return <p className="muted">None</p>;
+  return (
+    <ul data-testid={testId}>
+      {groups.map((g) => (
+        <li key={g.reason}>
+          {g.reason}
+          {g.items.length > 0 && (
+            <>
+              :{' '}
+              {g.items.map((item, i) => (
+                <span key={item.id}>
+                  {i > 0 && ', '}
+                  {item.url ? (
+                    <a className="group-id" href={item.url} target="_blank" rel="noreferrer" title={item.title}>{item.id}</a>
+                  ) : (
+                    <span className="group-id" title={item.title} tabIndex={0}>{item.id}</span>
+                  )}
+                </span>
+              ))}
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
