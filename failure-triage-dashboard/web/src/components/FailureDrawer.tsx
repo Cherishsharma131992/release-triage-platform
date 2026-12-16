@@ -19,11 +19,12 @@ function Evidence({ items }: { items: Attachment[] }) {
   );
 }
 
-export function FailureDrawer({ a, f, onClose, onReport, onComment, onChanged }: {
+export function FailureDrawer({ a, f, onClose, onReport, onReopen, onComment, onChanged }: {
   a: Assessment;
   f: FailureRecord;
   onClose: () => void;
   onReport: (f: FailureRecord) => void;
+  onReopen: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
   onChanged: (updated: Assessment) => void;
 }) {
@@ -73,7 +74,20 @@ export function FailureDrawer({ a, f, onClose, onReport, onComment, onChanged }:
         ) : f.reportedDefect ? (
           <div className="box">
             <a href={f.reportedDefect.url} target="_blank" rel="noreferrer" className="mono">{f.reportedDefect.key}</a> — {f.reportedDefect.summary}
-            <div className="muted small">{f.reportedDefect.issueType} reported from the dashboard on {new Date(f.reportedDefect.reportedAt).toLocaleString()}</div>
+            <div className="muted small">{f.reportedDefect.issueType} {f.reportedDefect.action === 'REOPENED' ? 'reopened' : 'reported'} from the dashboard on {new Date(f.reportedDefect.reportedAt).toLocaleString()}</div>
+          </div>
+        ) : canReportBug(f) && f.closedDefect ? (
+          <div className="box report-box" data-testid="drawer-closed-defect">
+            <p className="small">
+              No open Jira defect matches this failure, but closed bug{' '}
+              <a href={f.closedDefect.issue.url} target="_blank" rel="noreferrer" className="mono">{f.closedDefect.issue.key}</a> ({f.closedDefect.issue.status})
+              does: {f.closedDefect.issue.summary}. The Playwright MCP re-run reproduced the failure, so the bug looks to be back.
+            </p>
+            <ul className="small">{f.closedDefect.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+            <div className="bug-options row">
+              <button className="btn small reopen-bug" onClick={() => onReopen(f)} data-testid="drawer-reopen-bug">Reopen existing bug {f.closedDefect.issue.key}</button>
+              <button className="btn ghost small" onClick={() => onReport(f)} data-testid="drawer-report-bug">Report new bug in Jira</button>
+            </div>
           </div>
         ) : canReportBug(f) ? (
           <div className="box report-box">

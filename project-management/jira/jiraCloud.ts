@@ -168,7 +168,20 @@ function statusCategory(key: string | undefined): JiraStatusCategory {
   return 'To Do';
 }
 
-const jqlString = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+export interface JiraTransition {
+  id: string;
+  name: string;
+  to?: { name?: string; statusCategory?: { key?: string } };
+}
+
+/** The workflow transition that reopens a closed issue (null when no transition leads to a not-done status). */
+export function pickReopenTransition(transitions: JiraTransition[]): JiraTransition | null {
+  const open = transitions.filter((t) => t.to?.statusCategory?.key !== 'done');
+  const named = (re: RegExp) => open.find((t) => re.test(t.name) || re.test(t.to?.name ?? ''));
+  return named(/re-?open/i) ?? named(/\bto ?do\b|\bopen\b|backlog/i) ?? open[0] ?? null;
+}
+
+const jqlString =(s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /** Jira Cloud REST API v3 (enhanced JQL search). Auth: account email + API token (basic). */
 export class JiraCloudAdapter implements DefectTrackerAdapter {
@@ -320,6 +333,25 @@ export class JiraCloudAdapter implements DefectTrackerAdapter {
       attached,
       warning: failed.length ? `Issue ${created.key} was created, but ${failed.length} attachment(s) could not be uploaded: ${failed.join('; ')}` : undefined,
     };
+  }
+
+  /**
+   * Reopens a closed issue with one workflow transition to a not-done status: a transition named or leading to
+   * "Reopen(ed)" first, then one to "To Do" / "Open" / "Backlog", then any other. Returns the issue as Jira has it now.
+   */
+  async reopenIssue(issueKey: string): Promise<JiraIssue> {
+    const path = `/rest/api/3/issue/${encodeURIComponent(issueKey)}/transitions`;
+    const res = await this.http.get<{ transitions?: JiraTransition[] }>(path);
+    const transition = pickReopenTransition(res.transitions ?? []);
+    if (!transition) {
+      throw new Error(
+        `Jira offers no transition that reopens ${issueKey}. Check the project's workflow, or that the API user may transition the issue.`,
+      );
+    }
+    await this.http.post(path, { transition: { id: transition.id } });
+    const [issue] = await this.getIssues([issueKey]);
+    if (!issue) throw new Error(`Jira issue ${issueKey} not found after reopening`);
+    return issue;
   }
 
   /** Adds a comment (plain text, same markup as descriptions) to an issue. */

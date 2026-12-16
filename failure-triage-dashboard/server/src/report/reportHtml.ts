@@ -1,4 +1,4 @@
-import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
+import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, needsBugReport, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { donutSegments, finalOutcome, sliceFigure } from '../../../contracts/finalOutcome';
 import { errorHeadline } from '../pipeline/bugReport';
@@ -40,8 +40,13 @@ function outcomePie(a: Assessment): string {
 }
 
 function jiraCell(f: FailureRecord): string {
-  if (f.jira) return `${link(f.jira.issue.url, f.jira.issue.key)}<div class="muted">${esc(f.jira.issue.severity)} · ${esc(f.jira.issue.status)}</div>`;
-  if (f.reportedDefect) return `${link(f.reportedDefect.url, f.reportedDefect.key)}<div class="muted">Reported from dashboard</div>`;
+  const how = f.reportedDefect ? `<div class="muted">${f.reportedDefect.action === 'REOPENED' ? 'Reopened' : 'Reported'} from dashboard</div>` : '';
+  if (f.jira) return `${link(f.jira.issue.url, f.jira.issue.key)}<div class="muted">${esc(f.jira.issue.severity)} · ${esc(f.jira.issue.status)}</div>${how}`;
+  if (f.reportedDefect) return `${link(f.reportedDefect.url, f.reportedDefect.key)}${how}`;
+  if (f.closedDefect && needsBugReport(f)) {
+    const c = f.closedDefect.issue;
+    return `<span class="muted">Matches closed</span> ${link(c.url, c.key)} <span class="muted">(${esc(c.status)})</span><div class="muted">Reopen it or report a new bug</div>`;
+  }
   return '<span class="muted">—</span>';
 }
 

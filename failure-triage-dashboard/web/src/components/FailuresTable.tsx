@@ -16,7 +16,12 @@ const matches = (f: FailureRecord, filter: FailureFilter) => {
 };
 
 /** Matched Jira defect, the bug reported from the dashboard, or the button to report one. */
-function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: FailureRecord) => void; onComment: (f: FailureRecord) => void }) {
+function JiraCell({ f, onReport, onReopen, onComment }: {
+  f: FailureRecord;
+  onReport: (f: FailureRecord) => void;
+  onReopen: (f: FailureRecord) => void;
+  onComment: (f: FailureRecord) => void;
+}) {
   if (f.jira) {
     const n = f.jiraComments?.length ?? 0;
     return (
@@ -37,6 +42,9 @@ function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: 
           <span className="mono">{f.jira.issue.key}</span>
         )}
         <div className="muted">{f.jira.issue.severity} · {f.jira.issue.status}</div>
+        {f.reportedDefect && (
+          <div className="muted" data-testid="reported-action">{f.reportedDefect.action === 'REOPENED' ? 'Reopened' : 'Reported'} from dashboard</div>
+        )}
         {canCommentOnJira(f) && (
           <button
             className="btn ghost small jira-comment"
@@ -60,8 +68,38 @@ function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: 
         <a className="mono" href={f.reportedDefect.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} data-testid="reported-bug">
           {f.reportedDefect.key}
         </a>
-        <div className="muted">Reported from dashboard</div>
+        <div className="muted">{f.reportedDefect.action === 'REOPENED' ? 'Reopened' : 'Reported'} from dashboard</div>
       </>
+    );
+  }
+  if (canReportBug(f) && f.closedDefect) {
+    // The same bug was fixed and closed in Jira and is back: reopen it, or report a new bug.
+    const closed = f.closedDefect.issue;
+    const click = (fn: (f: FailureRecord) => void) => (e: React.MouseEvent) => {
+      e.stopPropagation();
+      fn(f);
+    };
+    return (
+      <div className="bug-options" data-testid="bug-options">
+        <button
+          className="btn small reopen-bug"
+          data-testid="reopen-bug"
+          title={`Closed bug ${closed.key} (${closed.status}) matches this failure: reopen it`}
+          onClick={click(onReopen)}
+        >
+          Reopen existing bug {closed.key}
+        </button>
+        <button className="btn ghost small report-bug-new" data-testid="report-bug" title="Report a new bug in Jira instead" onClick={click(onReport)}>
+          Report new bug in Jira
+        </button>
+        <div className="muted">
+          Matches closed{' '}
+          <a className="mono jira-link" href={closed.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={closed.summary}>
+            {closed.key}
+          </a>{' '}
+          · {closed.status}
+        </div>
+      </div>
     );
   }
   if (canReportBug(f)) {
@@ -96,12 +134,14 @@ const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
 
 const PAGE_SIZES = [10, 25, 50];
 
-export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment, onChanged }: {
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged }: {
   a: Assessment;
   filter: FailureFilter;
   onFilter: (f: FailureFilter) => void;
   onOpen: (f: FailureRecord) => void;
   onReport: (f: FailureRecord) => void;
+  /** "Reopen existing bug": the failure matches a closed Jira bug. */
+  onReopen: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
   onChanged: (updated: Assessment) => void;
 }) {
@@ -171,7 +211,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onComment
                 <span className={`pill cls-${f.finalAnalysis.classification}`}>{pretty(f.finalAnalysis.classification)}</span>
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>
               </td>
-              <td className="small"><JiraCell f={f} onReport={onReport} onComment={onComment} /></td>
+              <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} /></td>
               <td className="small">
                 {pretty(f.validation.status)}
                 <ManualVerifyToggle a={a} f={f} onChanged={onChanged} />

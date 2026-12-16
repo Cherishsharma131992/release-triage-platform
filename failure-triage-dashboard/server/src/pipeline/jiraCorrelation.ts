@@ -68,3 +68,34 @@ export function correlateWithJira(input: CorrelationInput, candidates: JiraIssue
   }
   return best;
 }
+
+/**
+ * The closed (Done) Jira bug a new failure matches, if any: the bug an earlier run of the same failure was linked to
+ * (most recently resolved first), else the best match among closed bugs for the original error or a Playwright MCP
+ * re-run error, using the same rules as open defects.
+ */
+export function matchClosedDefect(
+  input: CorrelationInput,
+  rerunErrors: string[],
+  historicalIssues: JiraIssue[],
+  closedIssues: JiraIssue[],
+  lastSeenRelease: string | null = null,
+): JiraMatch | null {
+  const resolvedAt = (i: JiraIssue) => i.resolutionDate ?? i.updated;
+  const linked = historicalIssues.filter((i) => i.statusCategory === 'Done').sort((a, b) => resolvedAt(b).localeCompare(resolvedAt(a)))[0];
+  if (linked) {
+    return {
+      issue: linked,
+      score: 1,
+      method: 'HISTORICAL_LINK',
+      reasons: [`Same failure was linked to ${linked.key}${lastSeenRelease ? ` in release ${lastSeenRelease}` : ''}; the bug is now ${linked.status}`],
+    };
+  }
+  const closed = closedIssues.filter((i) => i.statusCategory === 'Done');
+  let best: JiraMatch | null = null;
+  for (const errorMessage of [input.errorMessage, ...rerunErrors]) {
+    const match = correlateWithJira({ ...input, errorMessage }, closed);
+    if (match && (!best || match.score > best.score)) best = match;
+  }
+  return best && { ...best, reasons: [...best.reasons, `Bug is ${best.issue.status}`] };
+}

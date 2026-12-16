@@ -11,6 +11,7 @@ import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
+import { DefectReopener } from './pipeline/reopenDefect';
 import { canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
@@ -80,6 +81,10 @@ const CommentInput = z.object({
   text: z.string().trim().min(5, 'Comment must be at least 5 characters').max(COMMENT_MAX, `Comment must be at most ${COMMENT_MAX} characters`),
 });
 
+const ReopenInput = z.object({
+  comment: z.string().max(COMMENT_MAX, `Comment must be at most ${COMMENT_MAX} characters`).default(''),
+});
+
 type Handler =(req: Request, res: Response) => Promise<unknown> | unknown;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
@@ -87,6 +92,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   const app = express();
   const bugs = new BugReporter(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
   const comments = new JiraCommenter(store, () => adapters.defects);
+  const reopener = new DefectReopener(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
 
   // Upload of Allure results from the dashboard: create → PUT each file (or a .zip) → complete.
   // Registered before express.json so result files (JSON) arrive as raw bytes.
@@ -227,6 +233,17 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   app.post('/api/assessments/:id/failures/:failureId/bug', wrap(async (req, res) => {
     const { draft, attachEvidence } = BugReportInput.parse(req.body);
     res.status(201).json(await bugs.report(req.params.id, req.params.failureId, draft, attachEvidence));
+  }));
+
+  /** The closed Jira bug a failure matches, with a prefilled comment; reviewed in the dashboard before reopening. */
+  app.get('/api/assessments/:id/failures/:failureId/reopen', (req, res) => {
+    res.json(reopener.options(req.params.id, req.params.failureId));
+  });
+
+  /** Reopens the failure's closed Jira bug (plus the reviewed comment) and links the failure to it. */
+  app.post('/api/assessments/:id/failures/:failureId/reopen', wrap(async (req, res) => {
+    const { comment } = ReopenInput.parse(req.body ?? {});
+    res.json(await reopener.reopen(req.params.id, req.params.failureId, comment));
   }));
 
   app.get('/api/policy',(_req, res) => res.json(policy()));

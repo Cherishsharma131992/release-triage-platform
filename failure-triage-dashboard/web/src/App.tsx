@@ -11,6 +11,7 @@ import { AuditFooter } from './components/AuditFooter';
 import { UploadPanel } from './components/UploadPanel';
 import { BugReportDialog } from './components/BugReportDialog';
 import { JiraCommentDialog } from './components/JiraCommentDialog';
+import { ReopenBugDialog } from './components/ReopenBugDialog';
 
 export function App() {
   const [list, setList] = useState<AssessmentListItem[]>([]);
@@ -23,6 +24,7 @@ export function App() {
   const [uploading, setUploading] = useState(false);
   const [reporting, setReporting] = useState<FailureRecord | null>(null);
   const [commenting, setCommenting] = useState<FailureRecord | null>(null);
+  const [reopening, setReopening] = useState<FailureRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
 
   const refreshList = useCallback(async (selectId?: string) => {
@@ -143,13 +145,25 @@ export function App() {
             <ValidationPanel a={assessment} />
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
-          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onComment={setCommenting} onChanged={showUpdated} />
+          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} onChanged={showUpdated} />
           {/* The mandatory release criteria still decide the release (server side); they are not shown on the dashboard. */}
           <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
           <AuditFooter a={assessment} />
         </main>
       )}
-      {drill && assessment && <FailureDrawer a={assessment} onChanged={showUpdated} f={drill} onClose={() => setDrill(null)} onReport={setReporting} onComment={setCommenting} />}
+      {drill && assessment && <FailureDrawer a={assessment} onChanged={showUpdated} f={drill} onClose={() => setDrill(null)} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} />}
+      {reopening && assessment && (
+        <ReopenBugDialog
+          a={assessment}
+          f={reopening}
+          onClose={() => setReopening(null)}
+          onReopened={showUpdated}
+          onReportNew={() => {
+            setReporting(reopening);
+            setReopening(null);
+          }}
+        />
+      )}
       {reporting && assessment && (
         <BugReportDialog
           a={assessment}

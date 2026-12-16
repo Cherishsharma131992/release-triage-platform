@@ -15,6 +15,9 @@ function withRerunError(ctx: ReturnType<typeof testContext>, testCaseKey: string
   });
 }
 
+/** Searches for open defects (the closed-bug search for "Reopen existing bug" is counted separately). */
+const openSearches = (search: { mock: { calls: Array<[{ openOnly: boolean }]> } }) => search.mock.calls.filter(([q]) => q.openOnly).length;
+
 describe('second Jira search with the Playwright MCP re-run error', () => {
   it('links the failure to the open defect that matches the re-run error', async () => {
     const ctx = testContext();
@@ -31,7 +34,7 @@ describe('second Jira search with the Playwright MCP re-run error', () => {
     expect(f.validation.attempts.length).toBeGreaterThan(0);
     expect(f.potentialGenuineDefect).toBe(false); // no "Report bug in Jira" for an already tracked defect
     expect(a.defects.find((d) => d.issue.key === 'SHOP-1301')!.linkedTestCases).toContain('SHOP-T405');
-    expect(search).toHaveBeenCalledTimes(2); // first search + one fresh search for all re-run errors
+    expect(openSearches(search)).toBe(2); // first search + one fresh search for all re-run errors
   });
 
   it('keeps the failure as new without Jira when the re-run error matches nothing', async () => {
@@ -50,6 +53,8 @@ describe('second Jira search with the Playwright MCP re-run error', () => {
     }));
     const search = vi.spyOn(ctx.adapters.defects, 'searchIssues');
     await ctx.service.assess(EXEC);
-    expect(search).toHaveBeenCalledTimes(1);
+    expect(openSearches(search)).toBe(1);
+    // Closed bugs (for "Reopen existing bug") are searched once per assessment, separately.
+    expect(search.mock.calls.filter(([q]) => !q.openOnly)).toHaveLength(1);
   });
 });

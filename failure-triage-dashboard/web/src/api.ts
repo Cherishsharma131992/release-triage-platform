@@ -8,6 +8,8 @@ import type {
   DefectCreateOptions,
   ExecutionSummary,
   FailureRecord,
+  JiraIssue,
+  JiraMatch,
   NewDefectDraft,
   ReportedDefect,
   UploadValidation,
@@ -16,7 +18,7 @@ import type {
 
 export type * from '../../contracts/domain';
 import { canManuallyVerify, displayCategory, isManuallyVerified, passedInPlaywrightMcp } from '../../contracts/domain';
-export { ASSESSMENT_STEPS, canManuallyVerify, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
+export { ASSESSMENT_STEPS, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
@@ -97,6 +99,14 @@ export const api = {
   addJiraComment: (assessmentId: string, failureId: string, text: string) =>
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/jira-comment`, { text })
       .then((r) => json<{ comment: DefectComment; assessment: Assessment }>(r)),
+  /** The closed Jira bug a failure matches and a prefilled comment, for "Reopen existing bug". */
+  reopenOptions: (assessmentId: string, failureId: string) =>
+    fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/reopen`)
+      .then((r) => json<{ match: JiraMatch; comment: string; canComment: boolean; supported: boolean }>(r)),
+  /** Reopens the failure's closed Jira bug (adding the comment) and returns the re-evaluated assessment. */
+  reopenBug: (assessmentId: string, failureId: string, comment: string) =>
+    post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/reopen`, { comment })
+      .then((r) => json<{ reopened: ReportedDefect; issue: JiraIssue; warning: string | null; assessment: Assessment }>(r)),
   /** Marks a new failure (no Jira) as manually verified or clears it; returns the re-evaluated assessment. */
   setManualVerification: (assessmentId: string, failureId: string, verified: boolean) =>
     fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/manual-verification`, {

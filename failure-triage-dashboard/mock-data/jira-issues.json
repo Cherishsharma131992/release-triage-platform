@@ -58,5 +58,15 @@
     "components": ["Wishlist"], "labels": ["ui"], "affectsVersions": ["2.13.0"], "fixVersions": [],
     "linkedTestCases": [], "created": "2026-10-20T09:00:00Z", "updated": "2026-10-20T09:00:00Z", "resolutionDate": null,
     "url": "https://example.atlassian.net/browse/SHOP-1275"
+  },
+  {
+    "key": "SHOP-1120",
+    "summary": "Placing an order with a saved card fails with \"Payment failed\"",
+    "description": "Paying with a saved card at checkout shows \"Payment failed. Please try again.\": POST /api/payments/charge returns 500. Fixed in 2.13.0 (the charge request was missing the card token).",
+    "issueType": "Bug",
+    "status": "Done", "statusCategory": "Done", "severity": "Critical", "priority": "High",
+    "components": ["Payments"], "labels": ["SHOP-T405", "payments"], "affectsVersions": ["2.12.0"], "fixVersions": ["2.13.0"],
+    "linkedTestCases": ["SHOP-T405"], "created": "2026-07-08T09:00:00Z", "updated": "2026-08-01T15:00:00Z", "resolutionDate": "2026-08-01T15:00:00Z",
+    "url": "https://example.atlassian.net/browse/SHOP-1120"
   }
 ]
