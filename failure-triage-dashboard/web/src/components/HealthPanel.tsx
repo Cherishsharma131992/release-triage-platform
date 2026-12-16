@@ -1,5 +1,5 @@
 import type { Assessment, ReleaseHealth } from '../api';
-import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
+import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
 
 export function HealthPanel({ a }: { a: Assessment }) {
   const after = healthAfterRevalidation(a);
@@ -10,13 +10,6 @@ export function HealthPanel({ a }: { a: Assessment }) {
       <h3>Release health</h3>
       <HealthBlock title={`Automation run (before Playwright MCP)${usesAfter ? '' : used}`} h={a.health} testId="health-before" />
       <HealthBlock title={`After Playwright MCP re-runs${usesAfter ? used : ''}`} h={after.health} testId="health-after" />
-      <p className="muted small" data-testid="health-after-note">
-        {after.rerun === 0
-          ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
-          : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ` +
-            `${after.rerun - after.recovered} still failing.`}{' '}
-        {policyPassRateNote(a)}
-      </p>
       <p className="muted small">
         {a.execution.triggeredBy} · {a.execution.ciJobUrl && <a href={a.execution.ciJobUrl} target="_blank" rel="noreferrer">CI run</a>}
       </p>

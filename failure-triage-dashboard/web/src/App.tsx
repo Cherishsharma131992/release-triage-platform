@@ -7,7 +7,6 @@ import { ValidationPanel } from './components/ValidationPanel';
 import { DefectsPanel } from './components/DefectsPanel';
 import { FailuresTable } from './components/FailuresTable';
 import { FailureDrawer } from './components/FailureDrawer';
-import { AuditFooter } from './components/AuditFooter';
 import { UploadPanel } from './components/UploadPanel';
 import { BugReportDialog } from './components/BugReportDialog';
 import { JiraCommentDialog } from './components/JiraCommentDialog';
@@ -148,7 +147,6 @@ export function App() {
           <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} onChanged={showUpdated} />
           {/* The mandatory release criteria still decide the release (server side); they are not shown on the dashboard. */}
           <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
-          <AuditFooter a={assessment} />
         </main>
       )}
       {drill && assessment && <FailureDrawer a={assessment} onChanged={showUpdated} f={drill} onClose={() => setDrill(null)} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} />}

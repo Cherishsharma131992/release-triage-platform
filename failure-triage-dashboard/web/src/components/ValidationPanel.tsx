@@ -66,10 +66,6 @@ export function ValidationPanel({ a }: { a: Assessment }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">
-        {a.failures.length - executed.length} failure(s) not re-executed (not approved for Playwright revalidation or already tracked in Jira).
-        A passing re-run is never treated as proof that the original failure was false.
-      </p>
     </section>
   );
 }
