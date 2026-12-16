@@ -1,5 +1,5 @@
 import { decisionLabel, type Assessment } from '../api';
-import { explanationParagraphs, manuallyVerifiedNote, type DecisionGroup } from '../../../contracts/domain';
+import { explanationParagraphs, manuallyVerifiedNote, type CriterionResult, type DecisionGroup } from '../../../contracts/domain';
 import { FinalOutcomePie } from './FinalOutcomePie';
 
 export function DecisionBanner({ a }: { a: Assessment }) {
@@ -42,12 +42,28 @@ export function DecisionBanner({ a }: { a: Assessment }) {
       <details className="explanation">
         <summary>Decision explanation</summary>
         <ul>
-          {explanationParagraphs(d.explanation).map((p, i) => <li key={i}>{p}</li>)}
+          {explanationParagraphs(d.explanation).map((p, i) =>
+            CRITERIA_LINE.test(p) && d.criteria.some((c) => !c.passed) ? (
+              <li key={i}>
+                <span className="criteria-hover" title={failedCriteriaTitle(d.criteria)} tabIndex={0} data-testid="failed-criteria">{p}</span>
+              </li>
+            ) : (
+              <li key={i}>{p}</li>
+            ),
+          )}
           {verifiedNote && <li data-testid="manually-verified-note">{verifiedNote}</li>}
         </ul>
       </details>
     </section>
   );
+}
+
+const CRITERIA_LINE = /release criteria failed/;
+
+/** Hover text for "n of m release criteria failed": each failed criterion with its outcome and what failed. */
+export function failedCriteriaTitle(criteria: CriterionResult[]): string {
+  const failed = criteria.filter((c) => !c.passed);
+  return ['Failed release criteria:', ...failed.map((c) => `• ${decisionLabel(c.outcomeIfFailed)} ·${c.name}: ${c.details}`)].join('\n');
 }
 
 /**
