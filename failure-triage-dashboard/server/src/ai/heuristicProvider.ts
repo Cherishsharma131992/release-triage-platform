@@ -223,37 +223,34 @@ export class HeuristicProvider implements AIProvider {
   }
 
   async explainDecision({ execution, health, categoryCounts, decision }: DecisionExplanationInput): Promise<string> {
+    // Kept short: blockers, outstanding validations and waivers are shown next to the explanation already.
     const label = decision.decision.replace('_', '-');
     const failed = decision.criteria.filter((c) => !c.passed);
     const parts: string[] = [];
-    const adjusted = decision.passRate !== undefined && decision.passRate !== health.passRate;
-    const how = [
-      decision.passRateBasis === 'AFTER_REVALIDATION' ? 'after the Playwright MCP re-runs' : null,
-      decision.waivedCountedAsPassed ? `counting ${decision.waivedCountedAsPassed} waived failure(s) as passed` : null,
-    ].filter(Boolean).join(', ');
-    const passRates = adjusted
-      ? `a ${health.passRate}% pass rate in the automation run and ${decision.passRate}% ${how} (the rate the release policy applies)`
-      : `a ${health.passRate}% pass rate`;
+    const passRate = decision.passRate ?? health.passRate;
+    const rates = passRate !== health.passRate ? `pass rate ${passRate}% (automation run ${health.passRate}%)` : `pass rate ${passRate}%`;
     parts.push(
-      `Recommendation: ${label}. Release ${execution.release} (build ${execution.build}, ${execution.environment}) executed ${health.executed} tests with ${passRates}. ` +
-        `Overall risk score is ${decision.riskScore}/100 (${decision.riskLevel}).`,
+      `${label} for release ${execution.release} (build ${execution.build}, ${execution.environment}): ${health.executed} tests, ${rates}, ` +
+        `risk ${decision.riskScore}/100 (${decision.riskLevel}).`,
     );
-    if (failed.length === 0) {
-      parts.push(`All ${decision.criteria.length} release criteria of "${decision.policy.name}" v${decision.policy.version} passed.`);
-    } else {
-      parts.push(
-        `${failed.length} of ${decision.criteria.length} release criteria failed: ` +
-          failed.map((c) => `${c.ruleId} ${c.name} (→ ${c.outcomeIfFailed.replace('_', '-')})`).join('; ') + '.',
-      );
+    if (failed.length) {
+      const by = (o: string) => failed.filter((c) => c.outcomeIfFailed === o).length;
+      const outcomes = [by('NO_GO') ? `${by('NO_GO')} NO-GO` : null, by('HOLD') ? `${by('HOLD')} HOLD` : null].filter(Boolean).join(', ');
+      parts.push(`${failed.length} of ${decision.criteria.length} release criteria failed (${outcomes}): see Key release blockers and Outstanding validation / approvals.`);
     }
-    if (decision.blockers.length) parts.push(`Release blockers: ${decision.blockers.join('; ')}.`);
-    if (decision.outstandingValidations.length) parts.push(`Outstanding validation: ${decision.outstandingValidations.join('; ')}.`);
-    if (decision.acceptedRisks.length) parts.push(`Accepted risks (approved waivers): ${decision.acceptedRisks.join('; ')}.`);
-    parts.push(
-      `Failure triage: ${knownOpenDefectCount(categoryCounts)} known open Jira defect(s), ` +
-        `${categoryCounts.newWithoutJira} new failure(s) without Jira (${categoryCounts.potentialGenuineDefects} probable genuine defect(s), ` +
-        `${categoryCounts.automationOrFlaky} automation/flaky, ${categoryCounts.environment} environment, ${categoryCounts.testData} test data, ${categoryCounts.inconclusive} inconclusive).`,
-    );
+    const known = knownOpenDefectCount(categoryCounts);
+    const newKinds: string[] = [
+      [categoryCounts.potentialGenuineDefects, 'probable genuine defect(s)'] as const,
+      [categoryCounts.automationOrFlaky, 'automation/flaky'] as const,
+      [categoryCounts.environment, 'environment'] as const,
+      [categoryCounts.testData, 'test data'] as const,
+      [categoryCounts.inconclusive, 'inconclusive'] as const,
+    ].filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`);
+    const triage = [
+      known ? `${known} known open Jira defect(s)` : null,
+      categoryCounts.newWithoutJira ? `${categoryCounts.newWithoutJira} new without Jira${newKinds.length ? ` (${newKinds.join(', ')})` : ''}` : null,
+    ].filter(Boolean);
+    if (triage.length) parts.push(`Failure triage: ${triage.join('; ')}.`);
     return parts.join('\n\n');
   }
 }

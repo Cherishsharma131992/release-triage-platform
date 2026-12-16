@@ -6,3 +6,7 @@ health stats.
 
 **Why it exists:** A decision made with a dead integration is suspect — this
 makes the plumbing visible at a glance.
+
+The note under the health blocks (how many failures were re-run and which
+pass rate the release criteria use) is no longer shown on the dashboard; the
+PDF report still has it.

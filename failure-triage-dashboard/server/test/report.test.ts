@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { htmlToPdf, PdfUnavailableError } from '../src/report/pdf';
 import { renderReportHtml, reportFileName } from '../src/report/reportHtml';
+import { explanationParagraphs } from '../../contracts/domain';
 import { testContext } from './helpers';
 
 const binary = (res: request.Response, cb: (err: Error | null, body: Buffer) => void) => {
@@ -41,6 +42,17 @@ describe('PDF report', () => {
     const html = renderReportHtml(a);
     expect(html).not.toMatch(/deterministic policy engine|Decision computed by policy/);
     expect(html).toContain('Failure triage:');
+  });
+
+  it('keeps the decision explanation crisp, also for saved assessments with the longer text', async () => {
+    const { a } = await setup();
+    const paragraphs = explanationParagraphs(a.decision.explanation);
+    expect(paragraphs[0]).toMatch(/^NO-GO for release 2\.14\.0 \(build 2\.14\.0-rc\.3, staging\): \d+ tests, pass rate [\d.]+% \(automation run [\d.]+%\), risk [\d.]+\/100/);
+    expect(paragraphs[1]).toBe('9 of 11 release criteria failed (5 NO-GO, 4 HOLD): see Key release blockers and Outstanding validation / approvals.');
+    expect(a.decision.explanation).not.toMatch(/release criteria of|Release blockers:|Outstanding validation:|Accepted risks \(approved waivers\):/);
+    expect(paragraphs.length).toBeLessThanOrEqual(3);
+    const saved = 'Recommendation: GO.\n\nAll 11 release criteria of "Default Production Release Policy" v1.0.0 passed.\n\nRelease blockers: x.\n\nOutstanding validation: y.\n\nAccepted risks (approved waivers): z.\n\nFailure triage: 1 known.';
+    expect(explanationParagraphs(saved)).toEqual(['Recommendation: GO.', 'Failure triage: 1 known.']);
   });
 
   it('lists the manually verified test cases and their count in the decision explanation', async () => {

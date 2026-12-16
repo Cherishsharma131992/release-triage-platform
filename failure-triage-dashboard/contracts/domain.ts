@@ -133,8 +133,18 @@ export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validatio
 export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'manualVerification'>): boolean =>
   canManuallyVerify(f) && !!f.manualVerification;
 
-/** Policy-engine footers that older explanations end with; no longer shown. */
-const EXPLANATION_FOOTERS = [/^The decision was computed by the deterministic policy engine\b/, /^\(Decision computed by policy .*\)$/];
+/**
+ * Paragraphs of older (saved) explanations that are no longer shown: policy-engine footers, "all criteria passed",
+ * and the blockers / outstanding validation / waiver lists (shown separately next to the explanation).
+ */
+const EXPLANATION_FOOTERS = [
+  /^The decision was computed by the deterministic policy engine\b/,
+  /^\(Decision computed by policy .*\)$/,
+  /^All \d+ release criteria of .* passed\.$/,
+  /^Release blockers: /,
+  /^Outstanding validation: /,
+  /^Accepted risks \(approved waivers\): /,
+];
 
 /** The decision explanation as display paragraphs (bullet markers stripped, policy-engine footers of saved assessments left out). */
 export function explanationParagraphs(explanation: string): string[] {

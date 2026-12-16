@@ -59,8 +59,10 @@ export class LlmProvider implements AIProvider {
     const baseline = await this.fallback.explainDecision(input);
     try {
       const text = await this.complete(
-        'You write concise executive release-readiness summaries. Never change or contradict the given decision.',
-        `Explain this release decision for C-level stakeholders in under 180 words. Decision data:\n${JSON.stringify({
+        'You write crisp executive release-readiness summaries. Never change or contradict the given decision.',
+        'Explain this release decision for C-level stakeholders in at most 3 short sentences (under 60 words): the decision, the pass rate ' +
+          'and risk, and the main reason. Do not say that criteria passed, name the policy, or list blockers, outstanding approvals or ' +
+          `waivers (they are shown separately). Decision data:\n${JSON.stringify({
           execution: input.execution,
           health: input.health,
           counts: input.categoryCounts,

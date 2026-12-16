@@ -15,3 +15,11 @@ and a recommended action — so it's auditable, not a black box.
 
 **Why it exists:** Devin has no app-callable LLM, so this is the guaranteed
 baseline brain; the optional LLM only refines it.
+
+**Decision explanation (`explainDecision`) is kept crisp:** one line with
+the decision, release, tests, pass rate (and automation-run pass rate) and
+risk; when criteria failed, how many and with which outcome (details are in
+Key release blockers and Outstanding validation / approvals); and the
+non-zero failure-triage counts. It does not repeat "all criteria passed",
+the policy name, blockers, outstanding approvals or waivers. Those
+paragraphs in saved explanations are hidden too (`explanationParagraphs`).
