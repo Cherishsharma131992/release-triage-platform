@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, type AiStatus } from '../api';
 
 /**
- * "Enable AI" switch in the top bar: local, free, open-source AI through Ollama. When on, assessments also match Jira
+ * "Enable AI" switch in the top bar: AI through OpenRouter (free NVIDIA Nemotron by default). When on, assessments also match Jira
  * bugs by meaning, and failures the re-run could not settle get "Validate using AI".
  */
 export function AiToggle({ status, onChange }: { status: AiStatus; onChange: (s: AiStatus) => void }) {
@@ -29,10 +29,10 @@ export function AiToggle({ status, onChange }: { status: AiStatus; onChange: (s:
     : notReady
       ? `AI is on but not ready: ${status.message}`
       : on
-        ? `Local AI on: ${status.chatModel} (reasoning) and ${status.embedModel} (meaning match), running in Ollama on this machine. ` +
-          'Matches Jira bugs worded differently and validates unclear failures.'
-        : `Turn on local AI (${status.chatModel} + ${status.embedModel} via Ollama, free and open source): matches Jira bugs worded ` +
-          'differently and adds "Validate using AI" to unclear failures.';
+        ? `AI on: ${status.model} via ${status.provider}. Matches Jira bugs worded differently and validates unclear failures. ` +
+          `Failure and Jira text is sent to ${status.provider}.`
+        : `Turn on AI (${status.model} via ${status.provider}): matches Jira bugs worded differently and adds ` +
+          `"Validate using AI" to unclear failures. Failure and Jira text is sent to ${status.provider}.`;
 
   return (
     <label className={`switch ai-toggle ${on ? 'on' : ''} ${notReady ? 'warn' : ''}`} title={title} data-testid="ai-toggle">

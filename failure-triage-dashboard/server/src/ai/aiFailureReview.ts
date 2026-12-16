@@ -1,12 +1,12 @@
 import { FAILURE_CLASSIFICATIONS, type AiReview, type FailureClassification, type FailureRecord } from '../../../contracts/domain';
-import type { LocalAi } from './localAi';
+import type { AiClient } from './aiClient';
 
 const SYSTEM = `You are a senior QA triage engineer. A failed automated UI test was re-run through Playwright MCP and the result did not settle the cause
 (the re-run failed with a different error, or the evidence is inconclusive). Using ONLY the evidence given, decide what the real issue is and what to do next.
 Allowed verdicts: ${FAILURE_CLASSIFICATIONS.join(', ')}.
 - APPLICATION_DEFECT: the product behaves wrongly. AUTOMATION_SCRIPT: the test script or locator is wrong. ENVIRONMENT: service down, network, config.
 - TEST_DATA: missing or wrong data. TIMING_SYNC: waits / race conditions. FLAKY: passes and fails without a change. INCONCLUSIVE: not enough evidence.
-Respond with strict JSON: {"verdict": string, "confidence": <number 0-1>, "issue": "<the issue in at most 2 sentences>", "nextSteps": ["<concrete step>", "..."]} with 2 to 4 next steps.`;
+Respond with only a JSON object: {"verdict": string, "confidence": <number 0-1>, "issue": "<the issue in at most 2 sentences>", "nextSteps": ["<concrete step>", "..."]} with 2 to 4 next steps.`;
 
 const clip = (s: string | null | undefined, n: number) => (s ?? '').trim().slice(0, n);
 
@@ -31,8 +31,8 @@ export function reviewPrompt(f: FailureRecord): string {
   });
 }
 
-/** Reviews one failure with the local chat model. Advisory only: the stored classification and the decision stay as they are. */
-export async function reviewFailure(ai: LocalAi, f: FailureRecord): Promise<AiReview> {
+/** Reviews one failure with the AI model. Advisory only: the stored classification and the decision stay as they are. */
+export async function reviewFailure(ai: AiClient, f: FailureRecord): Promise<AiReview> {
   const answer = await ai.chatJson<{ verdict?: string; confidence?: number; issue?: string; nextSteps?: unknown }>(SYSTEM, reviewPrompt(f));
   const verdict = FAILURE_CLASSIFICATIONS.includes(answer.verdict as FailureClassification) ? (answer.verdict as FailureClassification) : 'INCONCLUSIVE';
   const nextSteps = Array.isArray(answer.nextSteps) ? answer.nextSteps.map(String).map((s) => s.trim()).filter(Boolean).slice(0, 5) : [];
@@ -42,7 +42,7 @@ export async function reviewFailure(ai: LocalAi, f: FailureRecord): Promise<AiRe
     confidence: Math.max(0, Math.min(1, Number(answer.confidence ?? 0))),
     issue: answer.issue?.trim() ?? '',
     nextSteps,
-    model: ai.cfg.chatModel,
+    model: ai.cfg.model,
     reviewedAt: new Date().toISOString(),
   };
 }

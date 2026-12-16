@@ -144,16 +144,17 @@ failure-triage-dashboard/
 | `MOCK_UNAVAILABLE` | – | Simulate outages, e.g. `jira,playwright` |
 | `POLL_INTERVAL_MS` | `60000` | How often to look for completed executions |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` | – | Optional `openai` or `anthropic` provider; falls back to the built-in heuristic on error |
-| `AI_ENABLED` / `AI_BASE_URL` / `AI_CHAT_MODEL` / `AI_EMBED_MODEL` / `AI_TIMEOUT_MS` | `false` / `http://localhost:11434` / `qwen2.5:7b` / `nomic-embed-text` / `120000` | Local AI behind the **Enable AI** switch (see below) |
+| `AI_API_KEY` / `AI_ENABLED` / `AI_BASE_URL` / `AI_MODEL` / `AI_TIMEOUT_MS` | – / `false` / `https://openrouter.ai/api/v1` / `nvidia/nemotron-3-ultra-550b-a55b:free` / `120000` | AI behind the **Enable AI** switch (see below) |
 
-## Enable AI (local, free, open source)
+## Enable AI (OpenRouter, NVIDIA Nemotron)
 
-The **Enable AI** switch at the top right turns on a local AI that runs in [Ollama](https://ollama.com) on your machine: no API key, no cost, and no data leaves the machine.
+The **Enable AI** switch at the top right turns on AI through [OpenRouter](https://openrouter.ai), by default NVIDIA's open model `nvidia/nemotron-3-ultra-550b-a55b:free` (free tier). Nothing is installed locally.
 
-- **Jira matching by meaning.** When the word-based match finds no Jira bug for a failure, `nomic-embed-text` short-lists the open (and, for new failures, closed) bugs closest in meaning, and `qwen2.5:7b` decides whether one is the same problem worded differently. Such matches show as *AI semantic* with the AI's reason.
-- **Validate using AI.** Failures whose Playwright MCP re-run gave a *different failure*, or that are *inconclusive*, get a **Validate using AI** link: the AI reviews the error, the re-run and the test steps and gives a verdict, the issue and next steps. This is advice only; the classification and the release decision do not change.
+- **Jira matching by meaning.** When the word-based match finds no Jira bug for a failure, the model reads the failure and the open bugs (for new failures also the closed ones; at most 25, preferring shared words and the same component) and decides whether one is the same problem worded differently. Such matches show as *AI semantic* with the model's reason.
+- **Validate using AI.** Failures whose Playwright MCP re-run gave a *different failure*, or that are *inconclusive*, get a **Validate using AI** link: the model reviews the error, the re-run and the test steps and gives a verdict, the issue and next steps. This is advice only; the classification and the release decision do not change.
 
-Setup (once): install Ollama, then `ollama pull qwen2.5:7b` and `ollama pull nomic-embed-text` (about 5 GB). On a smaller machine use `AI_CHAT_MODEL=qwen2.5:3b`. If Ollama is not running, the switch shows `!` with the reason and everything works as without AI.
+Setup: create a key at https://openrouter.ai/keys and set `AI_API_KEY` in `.env`, then restart. Any OpenAI-compatible API works through `AI_BASE_URL` and `AI_MODEL`.
+Failure and Jira text (test names, steps, errors, bug summaries) is sent to OpenRouter; free models may log prompts and are rate limited (a limited number of requests per minute and per day). If there is no key, the key is rejected or the limit is reached, the switch shows `!` with the reason and everything works as without AI.
 
 ## Uploading Allure results from the dashboard
 

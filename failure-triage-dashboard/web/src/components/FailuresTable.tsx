@@ -225,7 +225,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
                         e.stopPropagation();
                         onAiReview(f);
                       }}
-                      title={f.aiReview ? `AI review: ${pretty(f.aiReview.verdict)}. ${f.aiReview.issue}` : 'Ask the local AI what the issue is and what to do next'}
+                      title={f.aiReview ? `AI review: ${pretty(f.aiReview.verdict)}. ${f.aiReview.issue}` : 'Ask the AI what the issue is and what to do next'}
                       data-testid="ai-validate"
                     >
                       ✦ {f.aiReview ? `AI: ${pretty(f.aiReview.verdict)}` : 'Validate using AI'}

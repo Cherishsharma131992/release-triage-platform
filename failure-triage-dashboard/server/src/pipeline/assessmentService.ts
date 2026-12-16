@@ -34,7 +34,7 @@ export interface AssessmentDeps {
   ai: AIProvider;
   policy: () => ReleasePolicy;
   store: Store;
-  /** Optional local AI ("Enable AI"): when on, Jira bugs worded differently are matched by meaning. */
+  /** Optional AI ("Enable AI"): when on, Jira bugs worded differently are matched by meaning. */
   aiAssist?: AiAssist;
 }
 
@@ -219,7 +219,7 @@ export class AssessmentService {
           return [];
         }));
 
-    // Local AI (when switched on and ready): a second chance for failures the word-based match leaves without a bug.
+    // AI (when switched on and ready): a second chance for failures the word-based match leaves without a bug.
     const { matcher: aiMatcher, note: aiNote } = this.deps.aiAssist && jiraUp() ? await this.deps.aiAssist.forAssessment() : { matcher: null, note: null };
     const aiMatch = async (input: CorrelationInput, issues: JiraIssue[], extraErrors: string[] = []): Promise<JiraMatch | null> => {
       if (!aiMatcher) return null;
@@ -268,7 +268,7 @@ export class AssessmentService {
         // FR-03: correlate with existing Jira defects.
         jira = correlateWithJira(correlationInput, candidates);
         if (!jira && aiMatcher) {
-          report('TRIAGE', `${which}: asking the local AI for a ${adapters.defects.name} bug with the same meaning…`);
+          report('TRIAGE', `${which}: asking the AI for a ${adapters.defects.name} bug with the same meaning…`);
           jira = await aiMatch(correlationInput, candidates);
         }
         // A failure that matches an open Jira defect is a known open defect, whether or not an earlier run linked it.

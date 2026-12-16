@@ -27,7 +27,7 @@ export interface AppDeps {
   webDist?: string;
   /** HTML → PDF renderer for report downloads (default: headless Chromium). */
   renderPdf?: (html: string) => Promise<Buffer>;
-  /** Local AI behind the "Enable AI" switch (absent: the switch reports AI as unavailable). */
+  /** AI behind the "Enable AI" switch (absent: the switch reports AI as unavailable). */
   aiAssist?: AiAssist;
 }
 
@@ -252,7 +252,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     res.json(await reopener.reopen(req.params.id, req.params.failureId, comment));
   }));
 
-  // "Enable AI" switch: local, open-source AI through Ollama.
+  // "Enable AI" switch: AI through OpenRouter (free NVIDIA Nemotron by default).
   app.get('/api/ai', wrap(async (_req, res) => {
     if (!aiAssist) return res.status(404).json({ error: 'AI is not available on this server' });
     res.json(await aiAssist.status());
@@ -265,7 +265,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   }));
 
   /**
-   * "Validate using AI": the local AI reviews a failure the Playwright MCP re-run could not settle (different failure or
+   * "Validate using AI": the AI reviews a failure the Playwright MCP re-run could not settle (different failure or
    * inconclusive) and suggests the issue and next steps. Advisory: saved on the failure, the decision is unchanged.
    */
   app.post('/api/assessments/:id/failures/:failureId/ai-review', wrap(async (req, res) => {

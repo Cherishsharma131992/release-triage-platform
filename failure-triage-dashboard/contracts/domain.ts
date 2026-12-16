@@ -236,7 +236,7 @@ export interface HistoryAnalysis {
   previousClassifications: Partial<Record<FailureClassification, number>>;
 }
 
-/** `AI_SEMANTIC`: found by the optional local AI (same meaning, different words), when the word-based match found nothing. */
+/** `AI_SEMANTIC`: found by the optional AI (same meaning, different words), when the word-based match found nothing. */
 export type JiraMatchMethod = 'HISTORICAL_LINK' | 'TEST_CASE_LINK' | 'SEMANTIC' | 'AI_SEMANTIC';
 
 export interface JiraMatch {
@@ -318,11 +318,11 @@ export interface FailureRecord {
   jiraComments?: DefectComment[];
   /** Set when a person verified this test case manually (new failures without Jira): the release policy treats it as passed. */
   manualVerification?: ManualVerification | null;
-  /** Advisory review by the local AI ("Validate using AI"); it never changes the classification or the release decision. */
+  /** Advisory review by the AI ("Validate using AI"); it never changes the classification or the release decision. */
   aiReview?: AiReview | null;
 }
 
-/** What the local AI concluded about a failure the re-run could not settle (different failure / inconclusive). */
+/** What the AI concluded about a failure the re-run could not settle (different failure / inconclusive). */
 export interface AiReview {
   verdict: FailureClassification;
   confidence: number;
@@ -338,15 +338,16 @@ export function canAiReview(f: FailureRecord): boolean {
   return f.validation.status === 'DIFFERENT_FAILURE' || f.validation.status === 'INCONCLUSIVE' || f.finalAnalysis.classification === 'INCONCLUSIVE';
 }
 
-/** Local AI on/off switch and whether its models are ready. */
+/** AI on/off switch and whether the AI provider is ready. */
 export interface AiStatus {
   enabled: boolean;
-  /** Ollama answered and both models are installed. */
+  /** An API key is set and the provider accepted it. */
   ready: boolean;
+  /** e.g. "OpenRouter". */
+  provider: string;
   baseUrl: string;
-  chatModel: string;
-  embedModel: string;
-  /** Why the AI is not ready (Ollama not running, model not pulled). */
+  model: string;
+  /** Why the AI is not ready (no API key, key rejected, provider unreachable). */
   message: string | null;
 }
 

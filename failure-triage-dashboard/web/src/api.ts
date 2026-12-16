@@ -116,11 +116,11 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ verified }),
     }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
-  /** "Enable AI" switch: local AI status (Ollama running, models pulled). */
+  /** "Enable AI" switch: AI status (API key set and accepted). */
   aiStatus: () => fetch('/api/ai').then((r) => json<AiStatus>(r)),
   setAiEnabled: (enabled: boolean) =>
     fetch('/api/ai', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled }) }).then((r) => json<AiStatus>(r)),
-  /** "Validate using AI": the local AI reviews the failure (advisory); returns the saved review and assessment. */
+  /** "Validate using AI": the AI reviews the failure (advisory); returns the saved review and assessment. */
   aiReview: (assessmentId: string, failureId: string) =>
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/ai-review`)
       .then((r) => json<{ review: AiReview; assessment: Assessment }>(r)),

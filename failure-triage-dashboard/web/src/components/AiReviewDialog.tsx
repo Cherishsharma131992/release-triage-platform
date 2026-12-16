@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, pct, pretty, type AiReview, type Assessment, type FailureRecord } from '../api';
 
 /**
- * "Validate using AI": the local AI reviews a failure the Playwright MCP re-run could not settle (different failure or
+ * "Validate using AI": the AI reviews a failure the Playwright MCP re-run could not settle (different failure or
  * inconclusive) and says what the issue is and what to do next. Advisory: the classification and decision stay as they are.
  */
 export function AiReviewDialog({ a, f, aiEnabled, onClose, onReviewed }: {
@@ -50,7 +50,7 @@ export function AiReviewDialog({ a, f, aiEnabled, onClose, onReviewed }: {
 
         {running && (
           <div className="ai-running" data-testid="ai-review-running">
-            <span className="spinner" /> The local AI is reviewing the failure, the re-run and the test steps… this can take up to a minute.
+            <span className="spinner" /> The AI is reviewing the failure, the re-run and the test steps… this can take up to a minute.
           </div>
         )}
         {error && <div className="error">{error}</div>}
@@ -74,7 +74,7 @@ export function AiReviewDialog({ a, f, aiEnabled, onClose, onReviewed }: {
               </>
             )}
             <p className="hint">
-              By {review.model} (local) on {new Date(review.reviewedAt).toLocaleString()}. Advice only: the classification and the release decision are unchanged.
+              By {review.model} on {new Date(review.reviewedAt).toLocaleString()}. Advice only: the classification and the release decision are unchanged.
             </p>
           </div>
         )}
