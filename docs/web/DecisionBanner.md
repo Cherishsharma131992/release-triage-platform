@@ -16,3 +16,7 @@ legend shows each count and percentage; hover a slice or a legend row for its
 test case IDs. The PDF report shows the same chart, under the decision badge,
 with the IDs printed in the legend. The counts come from
 `contracts/finalOutcome.ts`.
+
+The decision explanation is collapsed by default (click "Decision
+explanation" to expand it). The banner no longer shows the "x/y release
+criteria passed · Policy … · Executed …" line.
