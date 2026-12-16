@@ -12,7 +12,9 @@ import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
 import { DefectReopener } from './pipeline/reopenDefect';
-import { canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
+import { canAiReview, canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
+import type { AiAssist } from './ai/aiAssist';
+import { reviewFailure } from './ai/aiFailureReview';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
 
@@ -25,7 +27,11 @@ export interface AppDeps {
   webDist?: string;
   /** HTML → PDF renderer for report downloads (default: headless Chromium). */
   renderPdf?: (html: string) => Promise<Buffer>;
+  /** AI behind the "Enable AI" switch (absent: the switch reports AI as unavailable). */
+  aiAssist?: AiAssist;
 }
+
+const AiSettingInput = z.object({ enabled: z.boolean() });
 
 export const WAIVER_MIN_JUSTIFICATION = 10;
 
@@ -88,7 +94,7 @@ const ReopenInput = z.object({
 type Handler =(req: Request, res: Response) => Promise<unknown> | unknown;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
-export function createApp({ store, adapters, service, policy, uploads, webDist, renderPdf = htmlToPdf }: AppDeps): express.Express {
+export function createApp({ store, adapters, service, policy, uploads, webDist, renderPdf = htmlToPdf, aiAssist }: AppDeps): express.Express {
   const app = express();
   const bugs = new BugReporter(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
   const comments = new JiraCommenter(store, () => adapters.defects);
@@ -244,6 +250,40 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   app.post('/api/assessments/:id/failures/:failureId/reopen', wrap(async (req, res) => {
     const { comment } = ReopenInput.parse(req.body ?? {});
     res.json(await reopener.reopen(req.params.id, req.params.failureId, comment));
+  }));
+
+  // "Enable AI" switch: AI through OpenRouter (free NVIDIA Nemotron by default).
+  app.get('/api/ai', wrap(async (_req, res) => {
+    if (!aiAssist) return res.status(404).json({ error: 'AI is not available on this server' });
+    res.json(await aiAssist.status());
+  }));
+
+  app.put('/api/ai', wrap(async (req, res) => {
+    if (!aiAssist) return res.status(404).json({ error: 'AI is not available on this server' });
+    aiAssist.setEnabled(AiSettingInput.parse(req.body).enabled);
+    res.json(await aiAssist.status());
+  }));
+
+  /**
+   * "Validate using AI": the AI reviews a failure the Playwright MCP re-run could not settle (different failure or
+   * inconclusive) and suggests the issue and next steps. Advisory: saved on the failure, the decision is unchanged.
+   */
+  app.post('/api/assessments/:id/failures/:failureId/ai-review', wrap(async (req, res) => {
+    if (!aiAssist?.enabled()) return res.status(409).json({ error: 'Turn on "Enable AI" first' });
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    const f = a.failures.find((x) => x.id === req.params.failureId);
+    if (!f) return res.status(404).json({ error: 'Failure not found' });
+    if (!canAiReview(f)) return res.status(409).json({ error: 'AI validation is for failures with a different failure on re-run or an inconclusive result' });
+    const health = await aiAssist.ai.health();
+    if (!health.ready) return res.status(503).json({ error: health.message });
+    try {
+      f.aiReview = await reviewFailure(aiAssist.ai, f);
+    } catch (err) {
+      return res.status(502).json({ error: `AI validation failed: ${(err as Error).message}` });
+    }
+    store.saveAssessment(a);
+    res.json({ assessment: a, review: f.aiReview });
   }));
 
   app.get('/api/policy',(_req, res) => res.json(policy()));

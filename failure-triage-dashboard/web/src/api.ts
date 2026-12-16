@@ -1,4 +1,6 @@
 import type {
+  AiReview,
+  AiStatus,
   Assessment,
   AssessmentListItem,
   AssessmentProgress,
@@ -18,7 +20,7 @@ import type {
 
 export type * from '../../contracts/domain';
 import { canManuallyVerify, displayCategory, isManuallyVerified, passedInPlaywrightMcp } from '../../contracts/domain';
-export { ASSESSMENT_STEPS, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
+export { ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
@@ -114,6 +116,14 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ verified }),
     }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
+  /** "Enable AI" switch: AI status (API key set and accepted). */
+  aiStatus: () => fetch('/api/ai').then((r) => json<AiStatus>(r)),
+  setAiEnabled: (enabled: boolean) =>
+    fetch('/api/ai', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled }) }).then((r) => json<AiStatus>(r)),
+  /** "Validate using AI": the AI reviews the failure (advisory); returns the saved review and assessment. */
+  aiReview: (assessmentId: string, failureId: string) =>
+    post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/ai-review`)
+      .then((r) => json<{ review: AiReview; assessment: Assessment }>(r)),
 };
 
 /**

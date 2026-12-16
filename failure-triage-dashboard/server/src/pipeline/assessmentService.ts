@@ -1,5 +1,6 @@
 import type { Adapters, AdapterBase } from '../../../contracts/adapters';
 import type { AIProvider, FailureAnalysisInput } from '../ai/provider';
+import type { AiAssist } from '../ai/aiAssist';
 import type {
   Assessment,
   AssessmentProgress,
@@ -33,6 +34,8 @@ export interface AssessmentDeps {
   ai: AIProvider;
   policy: () => ReleasePolicy;
   store: Store;
+  /** Optional AI ("Enable AI"): when on, Jira bugs worded differently are matched by meaning. */
+  aiAssist?: AiAssist;
 }
 
 class IntegrationTracker {
@@ -216,10 +219,22 @@ export class AssessmentService {
           return [];
         }));
 
+    // AI (when switched on and ready): a second chance for failures the word-based match leaves without a bug.
+    const { matcher: aiMatcher, note: aiNote } = this.deps.aiAssist && jiraUp() ? await this.deps.aiAssist.forAssessment() : { matcher: null, note: null };
+    const aiMatch = async (input: CorrelationInput, issues: JiraIssue[], extraErrors: string[] = []): Promise<JiraMatch | null> => {
+      if (!aiMatcher) return null;
+      try {
+        return await aiMatcher.match(input, issues, extraErrors);
+      } catch (err) {
+        report('TRIAGE', `AI matching failed: ${(err as Error).message}`);
+        return null;
+      }
+    };
+
     const failures: FailureRecord[] = [];
     let rerun = 0;
     let matchedOnRerun = 0;
-    report('TRIAGE', prepared.length ? `Classifying ${prepared.length} failure(s)…` : 'No failures to triage.');
+    report('TRIAGE', aiNote ?? (prepared.length ? `Classifying ${prepared.length} failure(s)…` : 'No failures to triage.'));
     for (const [index, p] of prepared.entries()) {
       const r = p.result;
       const which = `${r.testCaseKey ?? r.name} (failure ${index + 1} of ${prepared.length})`;
@@ -252,6 +267,10 @@ export class AssessmentService {
         if (linked.length) recurrence = 'REGRESSION_OF_RESOLVED';
         // FR-03: correlate with existing Jira defects.
         jira = correlateWithJira(correlationInput, candidates);
+        if (!jira && aiMatcher) {
+          report('TRIAGE', `${which}: asking the AI for a ${adapters.defects.name} bug with the same meaning…`);
+          jira = await aiMatch(correlationInput, candidates);
+        }
         // A failure that matches an open Jira defect is a known open defect, whether or not an earlier run linked it.
         category = jira ? 'KNOWN_OPEN_DEFECT' : 'NEW_NO_JIRA';
       }
@@ -312,6 +331,10 @@ export class AssessmentService {
             const match = correlateWithJira({ ...correlationInput, errorMessage }, fresh);
             if (match && (!best || match.score > best.match.score)) best = { match, attempt };
           }
+          if (!best && aiMatcher) {
+            const match = await aiMatch(correlationInput, fresh, rerunErrors.map(([e]) => e));
+            if (match) best = { match, attempt: rerunErrors[0][1] };
+          }
           if (best) {
             category = 'KNOWN_OPEN_DEFECT';
             jira = {
@@ -331,6 +354,10 @@ export class AssessmentService {
       if (category === 'NEW_NO_JIRA' && jiraUp()) {
         const rerunErrors = validation.attempts.filter((x) => x.status === 'failed' && x.errorMessage?.trim()).map((x) => x.errorMessage!);
         closedDefect = matchClosedDefect(correlationInput, rerunErrors, linked, await closedCandidates(), p.history.lastSeenRelease);
+        if (!closedDefect && aiMatcher) {
+          const match = await aiMatch(correlationInput, await closedCandidates(), rerunErrors);
+          closedDefect = match && { ...match, reasons: [...match.reasons, `Bug is ${match.issue.status}`] };
+        }
         if (closedDefect) report('TRIAGE', `${which}: matches closed defect ${closedDefect.issue.key} (${closedDefect.issue.status}); it can be reopened.`);
       }
 

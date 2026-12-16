@@ -12,6 +12,9 @@ import { BugReportDialog } from './components/BugReportDialog';
 import { JiraCommentDialog } from './components/JiraCommentDialog';
 import { ReopenBugDialog } from './components/ReopenBugDialog';
 import { AboutPage } from './components/AboutPage';
+import { AiToggle } from './components/AiToggle';
+import { AiReviewDialog } from './components/AiReviewDialog';
+import type { AiStatus } from './api';
 
 export function App() {
   const [list, setList] = useState<AssessmentListItem[]>([]);
@@ -26,6 +29,13 @@ export function App() {
   const [commenting, setCommenting] = useState<FailureRecord | null>(null);
   const [reopening, setReopening] = useState<FailureRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [aiReviewing, setAiReviewing] = useState<FailureRecord | null>(null);
+
+  // "Enable AI" switch: hidden if the server has no AI support.
+  useEffect(() => {
+    api.aiStatus().then(setAiStatus, () => setAiStatus(null));
+  }, []);
 
   const refreshList = useCallback(async (selectId?: string) => {
     const items = await api.listAssessments();
@@ -117,6 +127,7 @@ export function App() {
               </button>
             </>
           )}
+          {aiStatus && <AiToggle status={aiStatus} onChange={setAiStatus} />}
           <button className="btn ghost light" onClick={() => setUploading(true)} data-testid="upload-open">
             Upload Allure results
           </button>
@@ -138,12 +149,15 @@ export function App() {
             <ValidationPanel a={assessment} />
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
-          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} onChanged={showUpdated} />
+          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} onChanged={showUpdated} aiEnabled={!!aiStatus?.enabled} onAiReview={setAiReviewing} />
           {/* The mandatory release criteria still decide the release (server side); they are not shown on the dashboard. */}
           <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
         </main>
       )}
       {drill && assessment && <FailureDrawer a={assessment} onChanged={showUpdated} f={drill} onClose={() => setDrill(null)} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} />}
+      {aiReviewing && assessment && (
+        <AiReviewDialog a={assessment} f={aiReviewing} aiEnabled={!!aiStatus?.enabled} onClose={() => setAiReviewing(null)} onReviewed={showUpdated} />
+      )}
       {reopening && assessment && (
         <ReopenBugDialog
           a={assessment}
