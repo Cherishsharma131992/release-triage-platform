@@ -38,6 +38,8 @@ export interface DefectTrackerAdapter extends AdapterBase {
   createIssue?(draft: NewDefectDraft, attachments?: DefectAttachment[]): Promise<CreatedDefect>;
   /** Adds a plain-text comment to an issue (optional). */
   addComment?(issueKey: string, text: string): Promise<AddedComment>;
+  /** Moves a closed (Done) issue back to an open status and returns it as it is now (optional). */
+  reopenIssue?(issueKey: string): Promise<JiraIssue>;
 }
 
 export interface AddedComment {

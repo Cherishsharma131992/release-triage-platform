@@ -245,7 +245,11 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         details: hits.length
           ? `${hits.length} reproduced application defect(s) not yet reported in Jira.`
           : 'All reproduced application defects are reported in Jira.',
-        evidence: hits.map((f) => `${label(f)} — reproduced via Playwright MCP, report the bug in Jira`),
+        evidence: hits.map((f) =>
+          f.closedDefect
+            ? `${label(f)} — reproduced via Playwright MCP, matches closed bug ${f.closedDefect.issue.key}: reopen it or report a new bug in Jira`
+            : `${label(f)} — reproduced via Playwright MCP, report the bug in Jira`,
+        ),
         subjects: hits.map((f) => f.id),
       };
     },

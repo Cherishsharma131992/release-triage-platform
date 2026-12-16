@@ -25,3 +25,16 @@ with the error from Playwright MCP re-run attempt N".
 **Why it exists:** Correctly saying "this failure is already tracked as
 SCRUM-5" is worth a lot; wrongly saying it is worse than saying nothing, so
 matches need evidence.
+
+**Closed bugs (`matchClosedDefect`):** a new failure without an open Jira
+defect is also compared with closed (Done) bugs. The bug an earlier run of
+the same failure was linked to wins (most recently resolved first);
+otherwise the same rules as for open defects pick the best closed match, for
+the original error or a Playwright MCP re-run error. The match is stored on
+the failure as `closedDefect`. When the failure is a reproduced application
+defect ("Report bug in Jira"), the dashboard offers **Reopen existing bug
+<KEY>** next to **Report new bug in Jira** (`pipeline/reopenDefect.ts`,
+`GET/POST /api/assessments/:id/failures/:failureId/reopen`). Reopening moves
+the bug back to an open status, adds the reviewed comment, and links the
+failure to it as a known open defect, so REL-010 passes and the defect rules
+(waiver or fix) apply.

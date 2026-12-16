@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JiraCloudAdapter, adfToText, jiraConfigFromEnv, textToAdf } from '../jiraCloud';
+import { JiraCloudAdapter, adfToText, jiraConfigFromEnv, pickReopenTransition, textToAdf } from '../jiraCloud';
 import { fakeFetch } from '../../../failure-triage-dashboard/contracts/testing/fakeFetch';
 
 const issue = (key: string, extra: Record<string, unknown> = {}) => ({
@@ -147,6 +147,35 @@ describe('JiraCloudAdapter', () => {
       expect(r.attached).toBe(0);
       expect(r.warning).toMatch(/SHOP-8 was created, but 1 attachment/);
     });
+  });
+
+  it('reopens a closed issue with the workflow transition that leads to an open status', async () => {
+    const transitions = [
+      { id: '31', name: 'Close', to: { name: 'Closed', statusCategory: { key: 'done' } } },
+      { id: '11', name: 'Back to backlog', to: { name: 'Backlog', statusCategory: { key: 'new' } } },
+      { id: '41', name: 'Reopen issue', to: { name: 'Reopened', statusCategory: { key: 'new' } } },
+    ];
+    const { a, calls } = adapter({
+      '/rest/api/3/issue/SHOP-7/transitions': (_u, call) => (call.method === 'GET' ? { transitions } : ''),
+      '/rest/api/3/search/jql': () => ({ issues: [issue('SHOP-7', { status: { name: 'Reopened', statusCategory: { key: 'new' } } })], isLast: true }),
+    });
+    const reopened = await a.reopenIssue('SHOP-7');
+    const post = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/transitions'))!;
+    expect(post.body).toEqual({ transition: { id: '41' } });
+    expect(reopened).toMatchObject({ key: 'SHOP-7', status: 'Reopened', statusCategory: 'To Do' });
+  });
+
+  it('picks a reopen transition: "Reopen" first, then To Do / Open / Backlog, never a done status', () => {
+    const t = (id: string, name: string, to: string, key = 'new') => ({ id, name, to: { name: to, statusCategory: { key } } });
+    expect(pickReopenTransition([t('1', 'In progress', 'In Progress', 'indeterminate'), t('2', 'To Do', 'To Do')])!.id).toBe('2');
+    expect(pickReopenTransition([t('1', 'Start', 'In Progress', 'indeterminate')])!.id).toBe('1');
+    expect(pickReopenTransition([t('1', 'Done', 'Done', 'done')])).toBeNull();
+    expect(pickReopenTransition([])).toBeNull();
+  });
+
+  it('explains when Jira offers no transition that reopens the issue', async () => {
+    const { a } = adapter({ '/rest/api/3/issue/SHOP-8/transitions': () => ({ transitions: [] }) });
+    await expect(a.reopenIssue('SHOP-8')).rejects.toThrow(/no transition that reopens SHOP-8/);
   });
 
   it('adds a comment as ADF and links to it', async () => {

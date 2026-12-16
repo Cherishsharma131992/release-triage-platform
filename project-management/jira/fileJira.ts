@@ -87,8 +87,23 @@ export class FileDefectAdapter implements DefectTrackerAdapter {
     return { id, url: `${issue.url}?focusedCommentId=${id}` };
   }
 
+  /** Issues reopened from the dashboard (in memory, like created issues). */
+  private readonly reopened = new Map<string, string>();
+
+  async reopenIssue(issueKey: string): Promise<JiraIssue> {
+    this.assertAvailable();
+    const issue = this.all().find((i) => i.key === issueKey);
+    if (!issue) throw new Error(`Jira issue ${issueKey} not found`);
+    if (issue.statusCategory !== 'Done') throw new Error(`Jira issue ${issueKey} is not closed (status ${issue.status})`);
+    this.reopened.set(issueKey, new Date().toISOString());
+    return this.all().find((i) => i.key === issueKey)!;
+  }
+
   private all(): JiraIssue[] {
-    return [...readJsonArray<JiraIssue>(this.file), ...this.created];
+    return [...readJsonArray<JiraIssue>(this.file), ...this.created].map((i) => {
+      const at = this.reopened.get(i.key);
+      return at ? { ...i, status: 'Reopened', statusCategory: 'To Do', resolutionDate: null, updated: at } : i;
+    });
   }
 
   private assertAvailable(): void {

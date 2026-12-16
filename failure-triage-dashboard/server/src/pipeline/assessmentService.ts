@@ -23,7 +23,7 @@ import { newId } from '../util/ids';
 import { round } from '../util/text';
 import { computeFingerprint } from './fingerprint';
 import { analyzeHistory } from './history';
-import { correlateWithJira, type CorrelationInput } from './jiraCorrelation';
+import { correlateWithJira, matchClosedDefect, type CorrelationInput } from './jiraCorrelation';
 import { notEligible, notRequired, revalidate } from './revalidation';
 
 export const PLATFORM_VERSION = '0.1.0';
@@ -204,6 +204,18 @@ export class AssessmentService {
           return candidates;
         }));
 
+    // Closed (Done) bugs, fetched once when a new failure first needs them: a failure that matches one is that bug coming
+    // back, so the dashboard offers to reopen it instead of only reporting a new bug.
+    let closedIssues: Promise<JiraIssue[]> | null = null;
+    const closedCandidates = () =>
+      (closedIssues ??= adapters.defects
+        .searchIssues({ text: '', testCaseKey: null, components: [], openOnly: false })
+        .then((all) => all.filter((i) => i.statusCategory === 'Done'))
+        .catch((err) => {
+          integrations.fail(adapters.defects, err, true);
+          return [];
+        }));
+
     const failures: FailureRecord[] = [];
     let rerun = 0;
     let matchedOnRerun = 0;
@@ -315,6 +327,12 @@ export class AssessmentService {
       }
       const finalAnalysis = await ai.assessValidation({ failure: analysisInput, initial, validation });
       const waiver = jira ? store.findValidWaiver(jira.issue.key, execution.release, startedAt) : null;
+      let closedDefect: JiraMatch | null = null;
+      if (category === 'NEW_NO_JIRA' && jiraUp()) {
+        const rerunErrors = validation.attempts.filter((x) => x.status === 'failed' && x.errorMessage?.trim()).map((x) => x.errorMessage!);
+        closedDefect = matchClosedDefect(correlationInput, rerunErrors, linked, await closedCandidates(), p.history.lastSeenRelease);
+        if (closedDefect) report('TRIAGE', `${which}: matches closed defect ${closedDefect.issue.key} (${closedDefect.issue.status}); it can be reopened.`);
+      }
 
       failures.push({
         id: `${executionId}:${r.testCaseKey ?? r.resultId}`,
@@ -336,6 +354,7 @@ export class AssessmentService {
         history: p.history,
         jira,
         waiver,
+        closedDefect,
         initialAnalysis: initial,
         validation,
         finalAnalysis,

@@ -118,6 +118,10 @@ export const bugVerifiedByPlaywrightMcp = (f: Pick<FailureRecord, 'validation' |
 export const needsBugReport = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
   !f.reportedDefect && f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && f.validation.status === 'REPRODUCED';
 
+/** A bug to report that matches a closed Jira bug: the dashboard offers "Reopen existing bug" next to "Report new bug in Jira". */
+export const canReopenDefect = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'closedDefect'>): boolean =>
+  needsBugReport(f) && !!f.closedDefect;
+
 /**
  * Only new failures without a Jira defect can be marked as manually verified, and not when the Playwright MCP
  * re-run already passed (counted as passed) or reproduced an application defect (report the bug instead).
@@ -292,6 +296,11 @@ export interface FailureRecord {
   potentialGenuineDefect: boolean;
   /** Bug raised in the defect tracker from the dashboard for this failure (absent until reported). */
   reportedDefect?: ReportedDefect | null;
+  /**
+   * A closed (Done) Jira bug that matches this new failure (same test case, earlier link, or same error): the bug is
+   * back, so the dashboard offers to reopen it besides reporting a new one. Only set for new failures without an open Jira.
+   */
+  closedDefect?: JiraMatch | null;
   /** Comments added to the matched Jira defect from the dashboard (e.g. "re-occurred in release X"). */
   jiraComments?: DefectComment[];
   /** Set when a person verified this test case manually (new failures without Jira): the release policy treats it as passed. */
@@ -327,6 +336,8 @@ export interface ReportedDefect {
   issueType: string;
   reportedAt: string;
   attachments: number;
+  /** REOPENED: an existing closed (Done) bug was reopened from the dashboard instead of reporting a new one. Absent: created. */
+  action?: 'CREATED' | 'REOPENED';
 }
 
 /** Bug report filled in on the dashboard. Description is plain text: "## " headings, "- " bullets, ``` code blocks. */

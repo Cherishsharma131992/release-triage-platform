@@ -11,3 +11,10 @@ priority when there's no dedicated severity field.
 **Env vars:** `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`,
 `JIRA_PROJECT_KEYS`, `JIRA_BUG_ISSUE_TYPES`, `JIRA_SEVERITY_FIELD`.
 This is the adapter verified against your `cherish131992.atlassian.net` site.
+
+**Reopening a closed bug (`reopenIssue`):** reads the issue's workflow
+transitions and applies the one that leads to a status that is not done:
+one named or leading to "Reopen(ed)" first, then "To Do" / "Open" /
+"Backlog", then any other. The API user needs the **Transition issues**
+permission in the project. If Jira offers no such transition (workflow or
+permission), the dashboard shows the reason and nothing changes.
