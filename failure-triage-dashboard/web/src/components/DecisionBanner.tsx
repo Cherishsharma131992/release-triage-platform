@@ -1,5 +1,6 @@
 import { decisionLabel, type Assessment } from '../api';
 import { explanationParagraphs, manuallyVerifiedNote } from '../../../contracts/domain';
+import { FinalOutcomePie } from './FinalOutcomePie';
 
 export function DecisionBanner({ a }: { a: Assessment }) {
   const d = a.decision;
@@ -27,6 +28,7 @@ export function DecisionBanner({ a }: { a: Assessment }) {
             {new Date(a.execution.finishedAt).toLocaleString()}
           </p>
         </div>
+        <FinalOutcomePie a={a} />
       </div>
       <div className="decision-cols">
         <div>
