@@ -91,6 +91,7 @@ describe('TestRail', () => {
         automationScript: 'automation-scripts/checkout.spec.ts',
         playwrightRevalidationApproved: true,
         labels: [],
+        url: 'https://acme.testrail.io/index.php?/cases/view/102',
       },
     ]);
   });

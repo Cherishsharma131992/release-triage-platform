@@ -57,6 +57,8 @@ export interface TestCase {
   automationScript: string;
   playwrightRevalidationApproved: boolean;
   labels: string[];
+  /** Link to the test case in the test case management tool (set by the TestRail adapter). */
+  url?: string | null;
 }
 
 export type JiraStatusCategory = 'To Do' | 'In Progress' | 'Done';
