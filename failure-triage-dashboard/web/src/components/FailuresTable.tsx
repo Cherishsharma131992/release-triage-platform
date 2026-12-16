@@ -21,7 +21,21 @@ function JiraCell({ f, onReport, onComment }: { f: FailureRecord; onReport: (f: 
     const n = f.jiraComments?.length ?? 0;
     return (
       <>
-        <span className="mono">{f.jira.issue.key}</span>
+        {f.jira.issue.url ? (
+          <a
+            className="mono jira-link"
+            href={f.jira.issue.url}
+            target="_blank"
+            rel="noreferrer"
+            title={`Open ${f.jira.issue.key} in Jira: ${f.jira.issue.summary}`}
+            onClick={(e) => e.stopPropagation()}
+            data-testid="jira-link"
+          >
+            {f.jira.issue.key}
+          </a>
+        ) : (
+          <span className="mono">{f.jira.issue.key}</span>
+        )}
         <div className="muted">{f.jira.issue.severity} · {f.jira.issue.status}</div>
         {canCommentOnJira(f) && (
           <button
