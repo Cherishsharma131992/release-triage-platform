@@ -11,6 +11,7 @@ import { UploadPanel } from './components/UploadPanel';
 import { BugReportDialog } from './components/BugReportDialog';
 import { JiraCommentDialog } from './components/JiraCommentDialog';
 import { ReopenBugDialog } from './components/ReopenBugDialog';
+import { AboutPage } from './components/AboutPage';
 
 export function App() {
   const [list, setList] = useState<AssessmentListItem[]>([]);
@@ -127,14 +128,7 @@ export function App() {
         list.length ? (
           <div className="empty">Loading assessment…</div>
         ) : (
-          <section className="card empty-upload" data-testid="empty-upload">
-            <h2>No assessments yet</h2>
-            <p className="muted">
-              Upload the Allure results of a test run (the <span className="mono">allure-results</span> folder or a .zip of it). Failures are triaged,
-              re-run through Playwright MCP, and the release policy recommends GO, NO-GO or HOLD.
-            </p>
-            <button className="btn" onClick={() => setUploading(true)}>Upload Allure results</button>
-          </section>
+          <AboutPage />
         )
       ) : (
         <main>
