@@ -111,7 +111,9 @@ export function formatTestRailPreconds(tc: TestCase): string {
 
 export const testRailKey = (id: number) => `C${id}`;
 
-export function mapTestRailCase(c: TestRailCase, priorityName: string | undefined): TestCase {
+export const testRailCaseUrl = (baseUrl: string, id: number) => `${baseUrl.replace(/\/+$/, '')}/index.php?/cases/view/${id}`;
+
+export function mapTestRailCase(c: TestRailCase, priorityName: string | undefined, baseUrl?: string): TestCase {
   const preconds = c.custom_preconds ?? '';
   const meta: Record<string, string> = {};
   for (const m of preconds.matchAll(META)) meta[m[1].toLowerCase()] = m[2].trim();
@@ -133,6 +135,7 @@ export function mapTestRailCase(c: TestRailCase, priorityName: string | undefine
     automationScript: meta['automation script'] ?? '',
     playwrightRevalidationApproved: YES.test(meta['playwright revalidation'] ?? ''),
     labels: (c.refs ?? '').split(',').map((r) => r.trim()).filter(Boolean),
+    url: baseUrl ? testRailCaseUrl(baseUrl, c.id) : null,
   };
 }
 
@@ -143,7 +146,7 @@ export class TestRailAdapter implements TestCaseManagementAdapter {
   private readonly client: TestRailClient;
   private priorities?: Promise<Map<number, string>>;
 
-  constructor(cfg: TestRailConfig) {
+  constructor(private readonly cfg: TestRailConfig) {
     this.client = new TestRailClient(cfg);
   }
 
@@ -163,7 +166,7 @@ export class TestRailAdapter implements TestCaseManagementAdapter {
       if (!id) continue;
       try {
         const c = await this.client.get<TestRailCase>(`get_case/${id}`);
-        out.push(mapTestRailCase(c, (await this.priorityNames()).get(c.priority_id ?? -1)));
+        out.push(mapTestRailCase(c, (await this.priorityNames()).get(c.priority_id ?? -1), this.cfg.baseUrl));
       } catch (err) {
         // TestRail answers 400 for an unknown case id.
         if (err instanceof HttpError && (err.status === 400 || err.status === 404)) continue;

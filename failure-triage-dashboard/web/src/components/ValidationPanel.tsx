@@ -25,8 +25,17 @@ function Ids({ items, tone, why, jiraLinks }: { items: FailureRecord[]; tone?: s
               {id(f)} · <span className="mono">{issue.key}</span>
             </a>
           );
+        const title = why ? `${f.testName}: ${why(f)}` : f.testName;
+        // Every other row: the test case ID opens the test case in TestRail.
+        const caseUrl = jiraLinks ? undefined : f.testCase?.url;
+        if (caseUrl)
+          return (
+            <a key={f.id} className={`pill link ${tone ?? ''}`} href={caseUrl} target="_blank" rel="noreferrer" title={`${title} (open in TestRail)`} data-testid="test-case-link">
+              {id(f)}
+            </a>
+          );
         return (
-          <span key={f.id} className={`pill ${tone ?? ''}`} title={why ? `${f.testName}: ${why(f)}` : f.testName}>
+          <span key={f.id} className={`pill ${tone ?? ''}`} title={title}>
             {id(f)}
           </span>
         );
