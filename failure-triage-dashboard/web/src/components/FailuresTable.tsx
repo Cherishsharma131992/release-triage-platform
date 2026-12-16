@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canCommentOnJira, canReportBug, displayCategory, pct, pretty, rowStatus, usesAI, type Assessment, type FailureRecord, type RowStatus } from '../api';
+import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, pretty, rowStatus, usesAI, type Assessment, type FailureRecord, type RowStatus } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 
@@ -134,7 +134,7 @@ const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
 
 const PAGE_SIZES = [10, 25, 50];
 
-export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged }: {
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged, aiEnabled = false, onAiReview }: {
   a: Assessment;
   filter: FailureFilter;
   onFilter: (f: FailureFilter) => void;
@@ -144,6 +144,9 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   onReopen: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
   onChanged: (updated: Assessment) => void;
+  /** "Enable AI" is on: unclear failures get "Validate using AI". */
+  aiEnabled?: boolean;
+  onAiReview?: (f: FailureRecord) => void;
 }) {
   const [colour, setColour] = useState<ColourFilter>('ALL');
   const [page, setPage] = useState(0);
@@ -214,6 +217,21 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
               <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} /></td>
               <td className="small">
                 {pretty(f.validation.status)}
+                {onAiReview && (f.aiReview || (aiEnabled && canAiReview(f))) && (
+                  <div>
+                    <button
+                      className="ai-link"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAiReview(f);
+                      }}
+                      title={f.aiReview ? `AI review: ${pretty(f.aiReview.verdict)}. ${f.aiReview.issue}` : 'Ask the local AI what the issue is and what to do next'}
+                      data-testid="ai-validate"
+                    >
+                      ✦ {f.aiReview ? `AI: ${pretty(f.aiReview.verdict)}` : 'Validate using AI'}
+                    </button>
+                  </div>
+                )}
                 <ManualVerifyToggle a={a} f={f} onChanged={onChanged} />
               </td>
               <td><span className={`pill impact-${f.releaseImpact}`}>{pretty(f.releaseImpact)}</span></td>

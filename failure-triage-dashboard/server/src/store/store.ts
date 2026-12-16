@@ -82,11 +82,25 @@ export class Store implements ArtifactSink {
         content_type TEXT NOT NULL,
         content TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     `);
     const artifactCols = this.db.prepare('PRAGMA table_info(artifacts)').all() as Array<{ name: string }>;
     if (!artifactCols.some((c) => c.name === 'encoding')) {
       this.db.exec("ALTER TABLE artifacts ADD COLUMN encoding TEXT NOT NULL DEFAULT 'utf8'");
     }
+  }
+
+  /** Dashboard settings saved across restarts (e.g. the "Enable AI" switch); null when never set. */
+  getSetting(key: string): string | null {
+    const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  setSetting(key: string, value: string): void {
+    this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
   }
 
   putArtifact(a: StoredArtifact): void {

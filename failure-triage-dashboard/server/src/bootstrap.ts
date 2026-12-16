@@ -7,6 +7,8 @@ import { UploadService } from './uploads/uploadService';
 import { WithUploadsResultsAdapter } from './uploads/withUploads';
 import type { Adapters } from '../../contracts/adapters';
 import { createAIProvider, type AIProvider } from './ai';
+import { AiAssist } from './ai/aiAssist';
+import { localAiConfigFromEnv } from './ai/localAi';
 import { AssessmentService } from './pipeline/assessmentService';
 import { loadPolicy, type ReleasePolicy } from './policy/policy';
 import { seedDemoData } from './store/seed';
@@ -20,6 +22,8 @@ export interface BootstrapOptions {
   mockUnavailable?: string[];
   seedDemoData?: boolean;
   ai?: AIProvider;
+  /** Local AI behind the "Enable AI" switch (default: Ollama settings from env). */
+  aiAssist?: AiAssist;
   /** Where Allure results uploaded through the dashboard are kept (default: `uploads/` next to the database). */
   uploadsDir?: string;
 }
@@ -45,6 +49,7 @@ export function bootstrap(opts: BootstrapOptions) {
   const policy = (): ReleasePolicy => loadPolicy(opts.policyPath);
   policy();
   const ai = opts.ai ?? createAIProvider();
-  const service = new AssessmentService({ adapters, ai, policy, store });
-  return { store, adapters, selection, policy, ai, service, uploads };
+  const aiAssist = opts.aiAssist ?? new AiAssist(store, localAiConfigFromEnv(env), /^(1|true|yes)$/i.test(env.AI_ENABLED ?? ''));
+  const service = new AssessmentService({ adapters, ai, policy, store, aiAssist });
+  return { store, adapters, selection, policy, ai, service, uploads, aiAssist };
 }

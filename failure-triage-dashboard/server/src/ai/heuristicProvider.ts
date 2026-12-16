@@ -136,9 +136,10 @@ export class HeuristicProvider implements AIProvider {
       if (input.history.seenBefore) {
         reasoning.push(`Same failure seen ${input.history.occurrences}× before (first in ${input.history.firstSeenRelease}).`);
       }
-      const conf = j.method === 'SEMANTIC' ? 0.55 + 0.35 * j.score : 0.92;
+      const semantic = j.method === 'SEMANTIC' || j.method === 'AI_SEMANTIC';
+      const conf = semantic ? 0.55 + 0.35 * j.score : 0.92;
       return this.build(cls, conf, reasoning, signals, `${ROOT_CAUSE[cls]} Tracked as ${j.issue.key}: ${j.issue.summary}.`,
-        j.method === 'SEMANTIC'
+        semantic
           ? `Probable known issue ${j.issue.key} (text match): confirm it is the same defect, then confirm a business waiver exists or fix before release.`
           : `Known issue ${j.issue.key}: confirm a business waiver exists or fix before release.`);
     }

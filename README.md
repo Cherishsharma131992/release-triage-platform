@@ -144,6 +144,16 @@ failure-triage-dashboard/
 | `MOCK_UNAVAILABLE` | – | Simulate outages, e.g. `jira,playwright` |
 | `POLL_INTERVAL_MS` | `60000` | How often to look for completed executions |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` | – | Optional `openai` or `anthropic` provider; falls back to the built-in heuristic on error |
+| `AI_ENABLED` / `AI_BASE_URL` / `AI_CHAT_MODEL` / `AI_EMBED_MODEL` / `AI_TIMEOUT_MS` | `false` / `http://localhost:11434` / `qwen2.5:7b` / `nomic-embed-text` / `120000` | Local AI behind the **Enable AI** switch (see below) |
+
+## Enable AI (local, free, open source)
+
+The **Enable AI** switch at the top right turns on a local AI that runs in [Ollama](https://ollama.com) on your machine: no API key, no cost, and no data leaves the machine.
+
+- **Jira matching by meaning.** When the word-based match finds no Jira bug for a failure, `nomic-embed-text` short-lists the open (and, for new failures, closed) bugs closest in meaning, and `qwen2.5:7b` decides whether one is the same problem worded differently. Such matches show as *AI semantic* with the AI's reason.
+- **Validate using AI.** Failures whose Playwright MCP re-run gave a *different failure*, or that are *inconclusive*, get a **Validate using AI** link: the AI reviews the error, the re-run and the test steps and gives a verdict, the issue and next steps. This is advice only; the classification and the release decision do not change.
+
+Setup (once): install Ollama, then `ollama pull qwen2.5:7b` and `ollama pull nomic-embed-text` (about 5 GB). On a smaller machine use `AI_CHAT_MODEL=qwen2.5:3b`. If Ollama is not running, the switch shows `!` with the reason and everything works as without AI.
 
 ## Uploading Allure results from the dashboard
 

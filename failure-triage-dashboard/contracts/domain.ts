@@ -236,7 +236,8 @@ export interface HistoryAnalysis {
   previousClassifications: Partial<Record<FailureClassification, number>>;
 }
 
-export type JiraMatchMethod = 'HISTORICAL_LINK' | 'TEST_CASE_LINK' | 'SEMANTIC';
+/** `AI_SEMANTIC`: found by the optional local AI (same meaning, different words), when the word-based match found nothing. */
+export type JiraMatchMethod = 'HISTORICAL_LINK' | 'TEST_CASE_LINK' | 'SEMANTIC' | 'AI_SEMANTIC';
 
 export interface JiraMatch {
   issue: JiraIssue;
@@ -317,6 +318,36 @@ export interface FailureRecord {
   jiraComments?: DefectComment[];
   /** Set when a person verified this test case manually (new failures without Jira): the release policy treats it as passed. */
   manualVerification?: ManualVerification | null;
+  /** Advisory review by the local AI ("Validate using AI"); it never changes the classification or the release decision. */
+  aiReview?: AiReview | null;
+}
+
+/** What the local AI concluded about a failure the re-run could not settle (different failure / inconclusive). */
+export interface AiReview {
+  verdict: FailureClassification;
+  confidence: number;
+  /** The issue, in a sentence or two. */
+  issue: string;
+  nextSteps: string[];
+  model: string;
+  reviewedAt: string;
+}
+
+/** "Validate using AI" is offered when the Playwright MCP re-run failed differently or the failure is inconclusive. */
+export function canAiReview(f: FailureRecord): boolean {
+  return f.validation.status === 'DIFFERENT_FAILURE' || f.validation.status === 'INCONCLUSIVE' || f.finalAnalysis.classification === 'INCONCLUSIVE';
+}
+
+/** Local AI on/off switch and whether its models are ready. */
+export interface AiStatus {
+  enabled: boolean;
+  /** Ollama answered and both models are installed. */
+  ready: boolean;
+  baseUrl: string;
+  chatModel: string;
+  embedModel: string;
+  /** Why the AI is not ready (Ollama not running, model not pulled). */
+  message: string | null;
 }
 
 /** A person checked the test case by hand and it works: the failure is not a product problem for this release. */
