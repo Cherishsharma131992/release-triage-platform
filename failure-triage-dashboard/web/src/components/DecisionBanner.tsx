@@ -4,7 +4,6 @@ import { FinalOutcomePie } from './FinalOutcomePie';
 
 export function DecisionBanner({ a }: { a: Assessment }) {
   const d = a.decision;
-  const failed = d.criteria.filter((c) => !c.passed);
   const verifiedNote = manuallyVerifiedNote(a.failures);
   return (
     <section className={`card decision decision-${d.decision}`} data-testid="decision-banner">
@@ -23,10 +22,6 @@ export function DecisionBanner({ a }: { a: Assessment }) {
               {d.riskScore}/100 · {d.riskLevel}
             </strong>
           </div>
-          <p className="muted small">
-            {d.criteria.length - failed.length}/{d.criteria.length} release criteria passed · Policy {d.policy.name} v{d.policy.version} · Executed{' '}
-            {new Date(a.execution.finishedAt).toLocaleString()}
-          </p>
         </div>
         <FinalOutcomePie a={a} />
       </div>
@@ -44,7 +39,7 @@ export function DecisionBanner({ a }: { a: Assessment }) {
           {d.acceptedRisks.length ? <ul>{d.acceptedRisks.map((b) => <li key={b}>{b}</li>)}</ul> : <p className="muted">None</p>}
         </div>
       </div>
-      <details className="explanation" open>
+      <details className="explanation">
         <summary>Decision explanation</summary>
         <ul>
           {explanationParagraphs(d.explanation).map((p, i) => <li key={i}>{p}</li>)}

@@ -3,7 +3,6 @@ import { api, type Assessment, type AssessmentListItem, type FailureRecord } fro
 import { DecisionBanner } from './components/DecisionBanner';
 import { HealthPanel } from './components/HealthPanel';
 import { ClassificationPanel, type FailureFilter } from './components/ClassificationPanel';
-import { CriteriaPanel } from './components/CriteriaPanel';
 import { ValidationPanel } from './components/ValidationPanel';
 import { DefectsPanel } from './components/DefectsPanel';
 import { FailuresTable } from './components/FailuresTable';
@@ -145,10 +144,8 @@ export function App() {
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
           <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onComment={setCommenting} onChanged={showUpdated} />
-          <div className="grid two">
-            <CriteriaPanel a={assessment} />
-            <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
-          </div>
+          {/* The mandatory release criteria still decide the release (server side); they are not shown on the dashboard. */}
+          <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
           <AuditFooter a={assessment} />
         </main>
       )}
