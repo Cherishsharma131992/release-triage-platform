@@ -1,6 +1,8 @@
 import type {
   CriterionResult,
   Decision,
+  DecisionGroup,
+  DecisionItem,
   FailureRecord,
   IntegrationStatus,
   JiraIssue,
@@ -11,7 +13,7 @@ import type {
 } from '../../../contracts/domain';
 import type { PassRateBasis } from '../../../contracts/domain';
 import { healthAfterRerun } from '../../../contracts/health';
-import { isManuallyVerified, needsBugReport } from '../../../contracts/domain';
+import { decisionGroupText, isManuallyVerified, needsBugReport } from '../../../contracts/domain';
 import { round } from '../util/text';
 import type { CheckId, ReleasePolicy } from './policy';
 
@@ -30,6 +32,21 @@ export interface PolicyEvaluation {
 const isOpen = (i: JiraIssue) => i.statusCategory !== 'Done';
 const label = (f: FailureRecord) => `${f.testCaseKey ?? f.resultId} ${f.testName}`;
 const defectLabel = (i: JiraIssue) => `${i.key} (${i.severity}/${i.priority}, ${i.status})`;
+
+/** One failure (or integration) a rule flags, with the short reason it is grouped under in the decision summary. */
+interface Finding {
+  subject: string;
+  reason: string;
+  item: DecisionItem;
+}
+
+/** Why a failure's validation is pending, as a short reason shared by similar failures. */
+function pendingValidationReason(f: FailureRecord): string {
+  if (f.validation.status === 'DIFFERENT_FAILURE') return 'Different failure on Playwright MCP re-run';
+  if (f.validation.status === 'INCONCLUSIVE') return 'Playwright MCP validation inconclusive';
+  if (f.validation.status === 'NOT_ELIGIBLE') return 'Application defect not re-validated by Playwright MCP';
+  return 'Classification inconclusive';
+}
 
 const CHECK_DESCRIPTIONS: Record<CheckId, string> = {
   'min-pass-rate': 'Execution pass rate must meet the minimum threshold.',
@@ -136,12 +153,25 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
 
   const inScope = (f: FailureRecord) => policy.validation.inconclusiveScope === 'all' || f.businessCritical;
 
-  // `subjects[i]` is the failure id behind `evidence[i]`, so the decision summary can list each failure once
-  // even when several rules flag it with different wording.
-  const checks: Record<CheckId, () => { passed: boolean; details: string; evidence: string[]; subjects?: string[] }> = {
+  // `evidence` is the rule's detail (criteria table); `items` group the same findings by a short shared reason for the
+  // decision summary (Key release blockers / Outstanding validation), listing each failure once even when several rules
+  // flag it.
+  const blockingReason = 'Open blocking defect without waiver (needs a business waiver or a fix)';
+  const testItem = (f: FailureRecord, detail?: string): DecisionItem => ({
+    id: f.testCaseKey ?? f.resultId,
+    title: [f.testName, detail].filter(Boolean).join(' — '),
+  });
+  const defectItem = (f: FailureRecord): DecisionItem => {
+    const i = f.jira!.issue;
+    return { id: i.key, title: `${i.summary} — ${i.severity}/${i.priority}, ${i.status}${f.testCaseKey ? ` · test ${f.testCaseKey}` : ''}`, url: i.url };
+  };
+  const finding = (f: FailureRecord, reason: string, item: DecisionItem = testItem(f)): Finding => ({ subject: f.id, reason, item });
+  // `summary`: short line for the decision summary when a rule has no findings (defaults to `details`).
+  const checks: Record<CheckId, () => { passed: boolean; details: string; summary?: string; evidence: string[]; items?: Finding[] }> = {
     'min-pass-rate': () => ({
       passed: passRate >= policy.thresholds.minPassRate,
       details: `${passRateText} vs. required ${policy.thresholds.minPassRate}%.`,
+      summary: `Pass rate ${passRate}% vs. required ${policy.thresholds.minPassRate}%`,
       evidence: [],
     }),
     'no-unwaived-blocking-defects': () => {
@@ -150,7 +180,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: defects.length === 0,
         details: defects.length ? `${defects.length} unwaived blocking defect(s).` : 'No unwaived blocking defects.',
         evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]: needs a business waiver or a fix`),
-        subjects: defects.map((f) => f.id),
+        items: defects.map((f) => finding(f, blockingReason, defectItem(f))),
       };
     },
     'no-validated-high-impact-new-defects': () => {
@@ -166,7 +196,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} validated new high-impact application defect(s) without Jira.` : 'None found.',
         evidence: hits.map((f) => `${label(f)} — ${f.validation.status.toLowerCase()} via Playwright MCP, no Jira defect`),
-        subjects: hits.map((f) => f.id),
+        items: hits.map((f) => finding(f, `${f.validation.status === 'REPRODUCED' ? 'Reproduced' : 'Intermittent'} via Playwright MCP, no Jira defect`)),
       };
     },
     'business-critical-functionality-passed': () => {
@@ -178,12 +208,13 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical test(s) failing due to application defects.` : 'All business-critical functionality passed or failures are non-product.',
         evidence: hits.map((f) => `${label(f)} (${f.component})`),
-        subjects: hits.map((f) => f.id),
+        items: hits.map((f) => finding(f, 'Business-critical test failing due to an application defect', testItem(f, f.component))),
       };
     },
     'risk-within-threshold': () => ({
       passed: riskScore <= policy.thresholds.maxRiskScore,
       details: `Risk score ${riskScore} vs. maximum ${policy.thresholds.maxRiskScore}.`,
+      summary: `Risk score ${riskScore} vs. maximum ${policy.thresholds.maxRiskScore}`,
       evidence: [],
     }),
     'known-defects-approved': () => {
@@ -196,7 +227,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: defects.length === 0,
         details: defects.length ? `${defects.length} open defect(s) without business approval / waiver.` : 'All open defects are waived or none exist.',
         evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]`),
-        subjects: defects.map((f) => f.id),
+        items: defects.map((f) => finding(f, 'Open defect without business waiver', defectItem(f))),
       };
     },
     'critical-validation-complete': () => {
@@ -214,7 +245,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} failure(s) with pending/inconclusive validation.` : 'All required validation complete.',
         evidence: hits.map((f) => `${label(f)} — ${f.validation.summary}`),
-        subjects: hits.map((f) => f.id),
+        items: hits.map((f) => finding(f, pendingValidationReason(f), testItem(f, f.validation.summary))),
       };
     },
     'integrations-available': () => {
@@ -223,6 +254,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: down.length === 0,
         details: down.length ? `${down.length} integration(s) unavailable.` : 'All integrations available.',
         evidence: down.map((i) => `${i.name}: ${i.message ?? 'unavailable'}`),
+        items: down.map((i) => ({ subject: `integration:${i.adapter}`, reason: 'Integration unavailable', item: { id: i.name, title: i.message ?? 'unavailable' } })),
       };
     },
     'sufficient-evidence': () => {
@@ -234,7 +266,9 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         passed: hits.length === 0,
         details: hits.length ? `${hits.length} business-critical failure(s) below ${policy.thresholds.minConfidenceForCritical} confidence.` : 'Evidence sufficient.',
         evidence: hits.map((f) => `${label(f)} — confidence ${f.finalAnalysis.confidence}`),
-        subjects: hits.map((f) => f.id),
+        items: hits.map((f) =>
+          finding(f, `Business-critical failure below ${policy.thresholds.minConfidenceForCritical} confidence`, testItem(f, `confidence ${f.finalAnalysis.confidence}`)),
+        ),
       };
     },
     'new-application-defects-reported': () => {
@@ -250,7 +284,11 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
             ? `${label(f)} — reproduced via Playwright MCP, matches closed bug ${f.closedDefect.issue.key}: reopen it or report a new bug in Jira`
             : `${label(f)} — reproduced via Playwright MCP, report the bug in Jira`,
         ),
-        subjects: hits.map((f) => f.id),
+        items: hits.map((f) =>
+          f.closedDefect
+            ? finding(f, 'Reproduced via Playwright MCP, matches a closed bug: reopen it or report a new bug in Jira', testItem(f, `closed bug ${f.closedDefect.issue.key}`))
+            : finding(f, 'Reproduced via Playwright MCP, report the bug in Jira'),
+        ),
       };
     },
     'different-failures-verified': () => {
@@ -265,17 +303,19 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
           ? `${hits.length} failure(s) with a different failure on the Playwright MCP re-run, not manually verified.`
           : 'All failures with a different failure on re-run are manually verified, or none exist.',
         evidence: hits.map((f) => `${label(f)} — different failure on Playwright MCP re-run, not manually verified`),
-        subjects: hits.map((f) => f.id),
+        items: hits.map((f) => finding(f, 'Different failure on Playwright MCP re-run, not manually verified')),
       };
     },
   };
 
-  const subjectsByRule = new Map<string, string[] | undefined>();
+  const itemsByRule = new Map<string, Finding[] | undefined>();
+  const summaryByRule = new Map<string, string>();
   const criteria: CriterionResult[] = policy.rules
     .filter((r) => r.enabled)
     .map((r) => {
       const result = checks[r.check]();
-      subjectsByRule.set(r.id, result.subjects);
+      itemsByRule.set(r.id, result.items);
+      summaryByRule.set(r.id, result.summary ?? result.details);
       return {
         ruleId: r.id,
         name: r.name,
@@ -292,25 +332,36 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   const failed = criteria.filter((c) => !c.passed);
   const decision: Decision = failed.some((c) => c.outcomeIfFailed === 'NO_GO') ? 'NO_GO' : failed.length ? 'HOLD' : 'GO';
   const unique = (xs: string[]) => [...new Set(xs)];
-  /** Evidence of the failed rules with this outcome, one line per failure (the first rule in policy order wins). */
-  const summarize = (outcome: Decision) => {
+  /**
+   * Findings of the failed rules with this outcome, grouped by reason ("reason: C56, C57"); each failure is listed once
+   * (the first rule in policy order wins). Rules without findings (pass rate, risk) give their details line.
+   */
+  const summarize = (outcome: Decision, extra: Finding[] = []): DecisionGroup[] => {
     const seen = new Set<string>();
-    const lines: string[] = [];
+    const groups = new Map<string, DecisionGroup>();
+    const add = (x: Finding) => {
+      if (seen.has(x.subject)) return;
+      seen.add(x.subject);
+      const g = groups.get(x.reason) ?? groups.set(x.reason, { reason: x.reason, items: [] }).get(x.reason)!;
+      if (!g.items.some((i) => i.id === x.item.id)) g.items.push(x.item);
+    };
     for (const c of failed.filter((x) => x.outcomeIfFailed === outcome)) {
-      if (!c.evidence.length) {
-        lines.push(c.details);
-        continue;
+      const items = itemsByRule.get(c.ruleId);
+      if (items?.length) items.forEach(add);
+      else {
+        const line = summaryByRule.get(c.ruleId) ?? c.details;
+        if (!groups.has(line)) groups.set(line, { reason: line, items: [] });
       }
-      const subjects = subjectsByRule.get(c.ruleId);
-      c.evidence.forEach((line, i) => {
-        const key = subjects?.[i] ?? `line:${line}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        lines.push(line);
-      });
     }
-    return unique(lines);
+    extra.forEach(add);
+    return [...groups.values()];
   };
+  const blockerGroups = summarize('NO_GO');
+  // HOLD-rule findings, plus blocking defects waiting for a business waiver (also when the blocking-defect rule is a NO-GO rule).
+  const outstandingGroups = summarize(
+    'HOLD',
+    unwaivedBlockingDefects().map((f) => finding(f, blockingReason, defectItem(f))),
+  );
 
   return {
     decision: {
@@ -322,12 +373,10 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
       waivedCountedAsPassed: waivedCounted,
       manuallyVerifiedCountedAsPassed: verifiedCounted,
       criteria,
-      blockers: summarize('NO_GO'),
-      // HOLD-rule findings, plus blocking defects waiting for a business waiver (also when the blocking-defect rule is a NO-GO rule).
-      outstandingValidations: unique([
-        ...summarize('HOLD'),
-        ...unwaivedBlockingDefects().map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]: needs a business waiver or a fix`),
-      ]),
+      blockers: blockerGroups.map(decisionGroupText),
+      outstandingValidations: outstandingGroups.map(decisionGroupText),
+      blockerGroups,
+      outstandingGroups,
       acceptedRisks: unique(
         ctx.failures
           .filter((f) => f.waiver && f.jira)

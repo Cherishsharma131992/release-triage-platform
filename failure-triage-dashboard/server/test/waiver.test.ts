@@ -33,7 +33,9 @@ describe('waivers', () => {
     const updated = res.body.assessment as Assessment;
     expect(updated.id).toBe(a.id);
     expect(updated.defects.find((d) => d.issue.key === target.issue.key)!.waiver?.approvedBy).toBe('cherish');
-    expect(updated.decision.outstandingValidations.join('\n')).not.toContain(`${target.issue.key}: needs a business waiver`);
+    const outstandingIds = (d: Assessment['decision']) => d.outstandingGroups!.flatMap((g) => g.items.map((i) => i.id));
+    expect(outstandingIds(a.decision)).toContain(target.issue.key);
+    expect(outstandingIds(updated.decision)).not.toContain(target.issue.key);
     expect((ctx.store.getAssessment(a.id) as Assessment).defects.find((d) => d.issue.key === target.issue.key)!.waiver).not.toBeNull();
   });
 
