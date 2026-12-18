@@ -142,6 +142,21 @@ export function rowStatus(f: FailureRecord): RowStatus {
   return 'OTHER';
 }
 
+/**
+ * Whether a person still has to act on a failure row:
+ * PENDING: a new failure without Jira that needs a bug reported (or reopened) or a manual verification;
+ * DONE: a person acted on it from the dashboard (reported or reopened a bug, verified it manually, or commented on its Jira);
+ * NONE: nothing to do (tracked in Jira, or passed in the Playwright MCP re-run).
+ */
+export type ReviewState = 'PENDING' | 'DONE' | 'NONE';
+
+export function reviewState(f: FailureRecord): ReviewState {
+  const status = rowStatus(f);
+  if (status === 'REPORT_BUG' || status === 'VERIFY') return 'PENDING';
+  if (f.reportedDefect || isManuallyVerified(f) || (f.jiraComments?.length ?? 0) > 0) return 'DONE';
+  return 'NONE';
+}
+
 /** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */
 export const canCommentOnJira = (f: FailureRecord) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT' && !!f.jira;
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, pretty, rowStatus, usesAI, type Assessment, type FailureRecord, type RowStatus } from '../api';
+import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, pretty, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState, type RowStatus } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 
@@ -132,6 +132,13 @@ const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
   { status: 'OTHER', label: 'Tracked in Jira / other', hint: 'Known open Jira defect or already reported' },
 ];
 
+type ReviewFilter = 'ALL' | Exclude<ReviewState, 'NONE'>;
+
+const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: string; hint: string }> = {
+  PENDING: { icon: '⏳', label: 'Review pending', hint: 'Needs your action: report the bug in Jira, or verify the test case manually' },
+  DONE: { icon: '✓', label: 'Reviewed', hint: 'Action taken from the dashboard (bug reported or reopened, manually verified, or Jira comment added)' },
+};
+
 const PAGE_SIZES = [10, 25, 50];
 
 export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged, aiEnabled = false, onAiReview }: {
@@ -149,12 +156,15 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   onAiReview?: (f: FailureRecord) => void;
 }) {
   const [colour, setColour] = useState<ColourFilter>('ALL');
+  const [review, setReview] = useState<ReviewFilter>('ALL');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
   const byCategory = a.failures.filter((f) => matches(f, filter));
-  const counts = Object.fromEntries(COLOURS.map((c) => [c.status, byCategory.filter((f) => rowStatus(f) === c.status).length])) as Record<RowStatus, number>;
-  const rows = byCategory
+  const byReview = byCategory.filter((f) => review === 'ALL' || reviewState(f) === review);
+  const counts = Object.fromEntries(COLOURS.map((c) => [c.status, byReview.filter((f) => rowStatus(f) === c.status).length])) as Record<RowStatus, number>;
+  const reviewCounts = { PENDING: byCategory.filter((f) => reviewState(f) === 'PENDING').length, DONE: byCategory.filter((f) => reviewState(f) === 'DONE').length };
+  const rows = byReview
     .filter((f) => colour === 'ALL' || rowStatus(f) === colour)
     .sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -162,7 +172,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   const visible = rows.slice(current * pageSize, (current + 1) * pageSize);
 
   // Back to the first page when the filters, page size or assessment change.
-  useEffect(() => setPage(0), [filter, colour, pageSize, a.id]);
+  useEffect(() => setPage(0), [filter, colour, review, pageSize, a.id]);
 
   return (
     <section className="card">
@@ -171,8 +181,21 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
         {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
       </div>
       <div className="row-filters" role="group" aria-label="Filter by row colour" data-testid="colour-filters">
+        {(Object.keys(REVIEW_BADGE) as Array<keyof typeof REVIEW_BADGE>).map((r) => (
+          <button
+            key={r}
+            className={`chip review-chip review-${r} ${review === r ? 'active' : ''}`}
+            onClick={() => setReview(review === r ? 'ALL' : r)}
+            title={REVIEW_BADGE[r].hint}
+            aria-pressed={review === r}
+            data-testid={`review-${r}`}
+          >
+            {REVIEW_BADGE[r].icon} {REVIEW_BADGE[r].label} <b>{reviewCounts[r]}</b>
+          </button>
+        ))}
+        <span className="chip-sep" aria-hidden="true" />
         <button className={`chip ${colour === 'ALL' ? 'active' : ''}`} onClick={() => setColour('ALL')} data-testid="colour-ALL">
-          All <b>{byCategory.length}</b>
+          All <b>{byReview.length}</b>
         </button>
         {COLOURS.map((c) => (
           <button
@@ -202,9 +225,16 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
           {visible.length === 0 && (
             <tr><td colSpan={6} className="muted">No failures match the selected filters.</td></tr>
           )}
-          {visible.map((f) => (
-            <tr key={f.id} onClick={() => onOpen(f)} className={`clickable row-${rowStatus(f)}`} data-status={rowStatus(f)}>
+          {visible.map((f) => {
+            const rs = reviewState(f);
+            return (
+            <tr key={f.id} onClick={() => onOpen(f)} className={`clickable row-${rowStatus(f)} review-${rs}`} data-status={rowStatus(f)} data-review={rs}>
               <td>
+                {rs !== 'NONE' && (
+                  <span className={`review-badge review-${rs}`} title={REVIEW_BADGE[rs].hint} data-testid="review-badge">
+                    {REVIEW_BADGE[rs].icon} {REVIEW_BADGE[rs].label}
+                  </span>
+                )}
                 <div className="mono small">{f.testCaseKey}</div>
                 <div>{f.testName}{f.businessCritical && <span className="pill crit">business-critical</span>}</div>
                 <div className="muted small">{f.component} · {pretty(f.recurrence)}</div>
@@ -236,7 +266,8 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
               </td>
               <td><span className={`pill impact-${f.releaseImpact}`}>{pretty(f.releaseImpact)}</span></td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
       {rows.length > PAGE_SIZES[0] && (

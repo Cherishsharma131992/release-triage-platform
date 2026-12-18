@@ -128,3 +128,12 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .ai-context{margin:0}.ai-running{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);padding:12px;background:#f5f3ff;border-radius:8px}
 .spinner{width:16px;height:16px;border:2px solid #ddd6fe;border-top-color:#7c3aed;border-radius:50%;animation:spin .8s linear infinite;flex:none}@keyframes spin{to{transform:rotate(360deg)}}
 .ai-review{background:#faf5ff;border:1px solid #ede9fe;border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.5}.ai-review h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.ai-review p{margin:0}.ai-review ol{margin:0;padding-left:20px}.ai-review .hint{margin-top:10px}.ai-verdict{display:flex;align-items:center;gap:8px}
+
+/* Failures table: review pending (needs a person's action) / reviewed (action taken) */
+.review-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;margin-bottom:3px;white-space:nowrap}
+.review-badge.review-PENDING{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+.review-badge.review-DONE{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.failures tr.review-PENDING td:first-child{box-shadow:inset 6px 0 #dc2626}
+.chip.review-chip.review-PENDING{border-color:#fca5a5;color:#991b1b}.chip.review-chip.review-DONE{border-color:#86efac;color:#166534}
+.chip.review-chip.review-PENDING.active{background:#fee2e2;box-shadow:0 0 0 1px #dc2626;border-color:#dc2626}.chip.review-chip.review-DONE.active{background:#dcfce7;box-shadow:0 0 0 1px #16a34a;border-color:#16a34a}
+.chip-sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
