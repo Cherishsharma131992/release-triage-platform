@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, needsWaiverDecision, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState, type RowStatus } from '../api';
+import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, pretty, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState, type RowStatus } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
-import { WaiverForm } from './DefectsPanel';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
   const c = f.finalAnalysis.classification;
@@ -16,35 +15,9 @@ const matches = (f: FailureRecord, filter: FailureFilter) => {
   }
 };
 
-/** Approved waiver of the row's Jira defect, or the button to record one. */
-function WaiverCell({ f, onWaive }: { f: FailureRecord; onWaive: (f: FailureRecord) => void }) {
-  if (f.waiver) {
-    return (
-      <div className="waived small" title={f.waiver.justification} data-testid="row-waiver">
-        ✔ Waived by {f.waiver.approvedBy} ({f.waiver.approverRole}) until {f.waiver.expiresAt.slice(0, 10)}
-      </div>
-    );
-  }
-  if (!needsWaiverDecision(f) || !f.jira) return null;
-  return (
-    <button
-      className="btn ghost small record-waiver"
-      data-testid="record-waiver"
-      title={`Record a business waiver for ${f.jira.issue.key} if it can be accepted for this release`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onWaive(f);
-      }}
-    >
-      Record waiver
-    </button>
-  );
-}
-
 /** Matched Jira defect, the bug reported from the dashboard, or the button to report one. */
-function JiraCell({ f, onReport, onReopen, onComment, onWaive }: {
+function JiraCell({ f, onReport, onReopen, onComment }: {
   f: FailureRecord;
-  onWaive: (f: FailureRecord) => void;
   onReport: (f: FailureRecord) => void;
   onReopen: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
@@ -86,7 +59,6 @@ function JiraCell({ f, onReport, onReopen, onComment, onWaive }: {
           </button>
         )}
         {n > 0 && <div className="muted" data-testid="jira-comment-count">💬 {n} comment{n > 1 ? 's' : ''} added</div>}
-        <WaiverCell f={f} onWaive={onWaive} />
       </>
     );
   }
@@ -163,8 +135,8 @@ const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
 type ReviewFilter = 'ALL' | Exclude<ReviewState, 'NONE'>;
 
 const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: string; hint: string }> = {
-  PENDING: { icon: '⏳', label: 'Review pending', hint: 'Needs review: report or reopen the bug in Jira, verify the test case manually, or decide on a business waiver for its open Jira defect' },
-  DONE: { icon: '✓', label: 'Reviewed', hint: 'Reviewed: business waiver recorded for its Jira defect, or verified manually' },
+  PENDING: { icon: '⏳', label: 'Review pending', hint: 'Needs your action: report the bug in Jira, or verify the test case manually' },
+  DONE: { icon: '✓', label: 'Reviewed', hint: 'Action taken from the dashboard (bug reported or reopened, manually verified, or Jira comment added)' },
 };
 
 const PAGE_SIZES = [10, 25, 50];
@@ -185,7 +157,6 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
 }) {
   const [colour, setColour] = useState<ColourFilter>('ALL');
   const [review, setReview] = useState<ReviewFilter>('ALL');
-  const [waiving, setWaiving] = useState<FailureRecord | null>(null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
@@ -260,7 +231,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
             <tr key={f.id} onClick={() => onOpen(f)} className={`clickable row-${rowStatus(f)} review-${rs}`} data-status={rowStatus(f)} data-review={rs}>
               <td>
                 {rs !== 'NONE' && (
-                  <span className={`review-badge review-${rs}`} title={rs === 'PENDING' ? reviewNeed(f) : REVIEW_BADGE[rs].hint} data-testid="review-badge">
+                  <span className={`review-badge review-${rs}`} title={REVIEW_BADGE[rs].hint} data-testid="review-badge">
                     {REVIEW_BADGE[rs].icon} {REVIEW_BADGE[rs].label}
                   </span>
                 )}
@@ -273,7 +244,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
                 <span className={`pill cls-${f.finalAnalysis.classification}`}>{pretty(f.finalAnalysis.classification)}</span>
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>
               </td>
-              <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} onWaive={setWaiving} /></td>
+              <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} /></td>
               <td className="small">
                 {pretty(f.validation.status)}
                 {onAiReview && (f.aiReview || (aiEnabled && canAiReview(f))) && (
@@ -315,12 +286,6 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
           <button className="btn ghost small" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} data-testid="page-next">Next ›</button>
         </div>
       )}
-      {waiving?.jira && (() => {
-        const d = a.defects.find((x) => x.issue.key === waiving.jira!.issue.key);
-        return d ? (
-          <WaiverForm a={a} d={d} onClose={() => setWaiving(null)} onSaved={(updated) => { setWaiving(null); if (updated) onChanged(updated); }} />
-        ) : null;
-      })()}
     </section>
   );
 }
