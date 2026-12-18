@@ -53,7 +53,8 @@ export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdde
   );
 }
 
-function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummary; onClose: () => void; onSaved: (updated?: Assessment) => void }) {
+/** Business waiver dialog for an open Jira defect (also opened from a Failures table row). */
+export function WaiverForm({ a, d, onClose, onSaved }: { a: Assessment; d: DefectSummary; onClose: () => void; onSaved: (updated?: Assessment) => void }) {
   const [approvedBy, setApprovedBy] = useState('');
   const [approverRole, setApproverRole] = useState('');
   const [justification, setJustification] = useState('');
