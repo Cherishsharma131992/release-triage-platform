@@ -145,8 +145,9 @@ export function rowStatus(f: FailureRecord): RowStatus {
 /**
  * Whether a person still has to review a failure row:
  * PENDING: a bug to report or reopen in Jira; a new failure to verify manually; or an open Jira defect (known, or
- *   reported / reopened from the dashboard) without a business waiver (the release policy asks for one or a fix);
- * DONE: reviewed: the defect has an approved waiver, or the test case was verified manually;
+ *   reported / reopened from the dashboard) without a business waiver or a comment added from the dashboard;
+ * DONE: reviewed: the defect has an approved waiver or a comment added from the dashboard (reopening adds one),
+ *   or the test case was verified manually;
  * NONE: nothing to review (passed in the Playwright MCP re-run, or its Jira bug is already done).
  */
 export type ReviewState = 'PENDING' | 'DONE' | 'NONE';
@@ -155,10 +156,13 @@ export type ReviewState = 'PENDING' | 'DONE' | 'NONE';
 export const needsWaiverDecision = (f: FailureRecord) =>
   !f.waiver && (f.jira ? f.jira.issue.statusCategory !== 'Done' : !!f.reportedDefect);
 
+/** A comment was added to the failure's Jira defect from the dashboard (e.g. "re-occurred in this release"). */
+const commentedInJira = (f: FailureRecord) => (f.jiraComments?.length ?? 0) > 0;
+
 export function reviewState(f: FailureRecord): ReviewState {
   const status = rowStatus(f);
-  if (status === 'REPORT_BUG' || status === 'VERIFY' || needsWaiverDecision(f)) return 'PENDING';
-  if (f.waiver || isManuallyVerified(f)) return 'DONE';
+  if (status === 'REPORT_BUG' || status === 'VERIFY' || (needsWaiverDecision(f) && !commentedInJira(f))) return 'PENDING';
+  if (f.waiver || isManuallyVerified(f) || commentedInJira(f)) return 'DONE';
   return 'NONE';
 }
 
@@ -168,7 +172,7 @@ export function reviewNeed(f: FailureRecord): string {
   if (status === 'REPORT_BUG') return f.closedDefect ? 'Reopen the matching closed bug, or report a new bug in Jira' : 'Report the bug in Jira';
   if (status === 'VERIFY') return 'Verify the test case manually';
   const key = f.jira?.issue.key ?? f.reportedDefect?.key;
-  return `Open defect ${key}: record a business waiver if it can be accepted for this release, otherwise it needs a fix`;
+  return `Open defect ${key}: add a comment in Jira, or record a business waiver if it can be accepted for this release`;
 }
 
 /** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */

@@ -163,8 +163,8 @@ const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
 type ReviewFilter = 'ALL' | Exclude<ReviewState, 'NONE'>;
 
 const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: string; hint: string }> = {
-  PENDING: { icon: '⏳', label: 'Review pending', hint: 'Needs review: report or reopen the bug in Jira, verify the test case manually, or decide on a business waiver for its open Jira defect' },
-  DONE: { icon: '✓', label: 'Reviewed', hint: 'Reviewed: business waiver recorded for its Jira defect, or verified manually' },
+  PENDING: { icon: '⏳', label: 'Review pending', hint: 'Needs review: report or reopen the bug in Jira, verify the test case manually, or comment on / waive its open Jira defect' },
+  DONE: { icon: '✓', label: 'Reviewed', hint: 'Reviewed: comment added to its Jira defect, business waiver recorded, or verified manually' },
 };
 
 const PAGE_SIZES = [10, 25, 50];
@@ -191,7 +191,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
 
   const byCategory = a.failures.filter((f) => matches(f, filter));
   const byReview = byCategory.filter((f) => review === 'ALL' || reviewState(f) === review);
-  const counts = Object.fromEntries(COLOURS.map((c) => [c.status, byReview.filter((f) => rowStatus(f) === c.status).length])) as Record<RowStatus, number>;
+  const counts = Object.fromEntries(COLOURS.map((c) => [c.status, byCategory.filter((f) => rowStatus(f) === c.status).length])) as Record<RowStatus, number>;
   const reviewCounts = { PENDING: byCategory.filter((f) => reviewState(f) === 'PENDING').length, DONE: byCategory.filter((f) => reviewState(f) === 'DONE').length };
   const rows = byReview
     .filter((f) => colour === 'ALL' || rowStatus(f) === colour)
@@ -223,8 +223,16 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
           </button>
         ))}
         <span className="chip-sep" aria-hidden="true" />
-        <button className={`chip ${colour === 'ALL' ? 'active' : ''}`} onClick={() => setColour('ALL')} data-testid="colour-ALL">
-          All <b>{byReview.length}</b>
+        <button
+          className={`chip ${colour === 'ALL' && review === 'ALL' ? 'active' : ''}`}
+          onClick={() => {
+            setColour('ALL');
+            setReview('ALL');
+          }}
+          title="Show all failures (clears the review and colour filters)"
+          data-testid="colour-ALL"
+        >
+          All <b>{byCategory.length}</b>
         </button>
         {COLOURS.map((c) => (
           <button
