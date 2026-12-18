@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, needsWaiverDecision, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState, type RowStatus } from '../api';
+import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, needsWaiverDecision, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 import { WaiverForm } from './DefectsPanel';
@@ -150,16 +150,6 @@ function JiraCell({ f, onReport, onReopen, onComment, onWaive }: {
 
 const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 
-type ColourFilter = 'ALL' | RowStatus;
-
-/** Row colours, in the order the filter chips show them. */
-const COLOURS: Array<{ status: RowStatus; label: string; hint: string }> = [
-  { status: 'REPORT_BUG', label: 'Bug to report', hint: 'New application defect reproduced by Playwright MCP: report it in Jira' },
-  { status: 'VERIFY', label: 'Verify manually', hint: 'New failure without Jira: verify the test case manually' },
-  { status: 'PASSED', label: 'Passed', hint: 'Passed in the Playwright MCP re-run or manually verified' },
-  { status: 'OTHER', label: 'Tracked in Jira / other', hint: 'Known open Jira defect or already reported' },
-];
-
 type ReviewFilter = 'ALL' | Exclude<ReviewState, 'NONE'>;
 
 const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: string; hint: string }> = {
@@ -183,7 +173,6 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   aiEnabled?: boolean;
   onAiReview?: (f: FailureRecord) => void;
 }) {
-  const [colour, setColour] = useState<ColourFilter>('ALL');
   const [review, setReview] = useState<ReviewFilter>('ALL');
   const [waiving, setWaiving] = useState<FailureRecord | null>(null);
   const [page, setPage] = useState(0);
@@ -191,17 +180,15 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
 
   const byCategory = a.failures.filter((f) => matches(f, filter));
   const byReview = byCategory.filter((f) => review === 'ALL' || reviewState(f) === review);
-  const counts = Object.fromEntries(COLOURS.map((c) => [c.status, byCategory.filter((f) => rowStatus(f) === c.status).length])) as Record<RowStatus, number>;
   const reviewCounts = { PENDING: byCategory.filter((f) => reviewState(f) === 'PENDING').length, DONE: byCategory.filter((f) => reviewState(f) === 'DONE').length };
   const rows = byReview
-    .filter((f) => colour === 'ALL' || rowStatus(f) === colour)
     .sort((x, y) => impactRank[x.releaseImpact] - impactRank[y.releaseImpact]);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages - 1);
   const visible = rows.slice(current * pageSize, (current + 1) * pageSize);
 
   // Back to the first page when the filters, page size or assessment change.
-  useEffect(() => setPage(0), [filter, colour, review, pageSize, a.id]);
+  useEffect(() => setPage(0), [filter, review, pageSize, a.id]);
 
   return (
     <section className="card">
@@ -209,7 +196,16 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
         <h3>Failures ({rows.length}{rows.length !== a.failures.length ? ` of ${a.failures.length}` : ''})</h3>
         {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
       </div>
-      <div className="row-filters" role="group" aria-label="Filter by row colour" data-testid="colour-filters">
+      <div className="row-filters" role="group" aria-label="Filter by review" data-testid="review-filters">
+        <button
+          className={`chip ${review === 'ALL' ? 'active' : ''}`}
+          onClick={() => setReview('ALL')}
+          title="Show all failures"
+          aria-pressed={review === 'ALL'}
+          data-testid="review-ALL"
+        >
+          All <b>{byCategory.length}</b>
+        </button>
         {(Object.keys(REVIEW_BADGE) as Array<keyof typeof REVIEW_BADGE>).map((r) => (
           <button
             key={r}
@@ -220,30 +216,6 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
             data-testid={`review-${r}`}
           >
             {REVIEW_BADGE[r].icon} {REVIEW_BADGE[r].label} <b>{reviewCounts[r]}</b>
-          </button>
-        ))}
-        <span className="chip-sep" aria-hidden="true" />
-        <button
-          className={`chip ${colour === 'ALL' && review === 'ALL' ? 'active' : ''}`}
-          onClick={() => {
-            setColour('ALL');
-            setReview('ALL');
-          }}
-          title="Show all failures (clears the review and colour filters)"
-          data-testid="colour-ALL"
-        >
-          All <b>{byCategory.length}</b>
-        </button>
-        {COLOURS.map((c) => (
-          <button
-            key={c.status}
-            className={`chip row-${c.status} ${colour === c.status ? 'active' : ''}`}
-            onClick={() => setColour(colour === c.status ? 'ALL' : c.status)}
-            title={c.hint}
-            aria-pressed={colour === c.status}
-            data-testid={`colour-${c.status}`}
-          >
-            <span className="swatch" /> {c.label} <b>{counts[c.status]}</b>
           </button>
         ))}
       </div>
