@@ -92,8 +92,6 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .row-filters{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}
 .chip b{font-weight:600}.chip.active{border-color:#1e293b;box-shadow:0 0 0 1px #1e293b}.chip:hover{background:#f8fafc}
-.chip .swatch{width:10px;height:10px;border-radius:3px;background:#fff;border:1px solid #cbd5e1}
-.chip.row-REPORT_BUG .swatch{background:#fdba74;border-color:#f97316}.chip.row-VERIFY .swatch{background:#fde047;border-color:#eab308}.chip.row-PASSED .swatch{background:#86efac;border-color:#22c55e}
 .pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px;flex-wrap:wrap}.pager select{font:inherit;font-size:12px}
 .outcome-pie{display:flex;align-items:center;gap:12px;margin:0;flex:0 0 auto}.outcome-pie svg{flex:0 0 auto}.outcome-seg{cursor:default;transition:stroke-width .15s}.outcome-seg:hover{stroke-width:7.5}
 .outcome-total{font-size:9px;font-weight:700;fill:var(--ink)}.outcome-caption{font-size:3.4px;fill:var(--muted)}.outcome-title{font-size:13px;font-weight:700;margin-bottom:4px}
@@ -136,5 +134,4 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .failures tr.review-PENDING td:first-child{box-shadow:inset 6px 0 #dc2626}
 .chip.review-chip.review-PENDING{border-color:#fca5a5;color:#991b1b}.chip.review-chip.review-DONE{border-color:#86efac;color:#166534}
 .chip.review-chip.review-PENDING.active{background:#fee2e2;box-shadow:0 0 0 1px #dc2626;border-color:#dc2626}.chip.review-chip.review-DONE.active{background:#dcfce7;box-shadow:0 0 0 1px #16a34a;border-color:#16a34a}
-.chip-sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
 .waived{margin-top:4px;color:#166534}.btn.record-waiver{margin-top:4px;display:block}
