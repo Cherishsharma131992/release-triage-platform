@@ -19,6 +19,7 @@ a fixed rulebook (the release policy) → shows GO, NO-GO or HOLD on a dashboard
 ### Big picture
 - [overview.md](overview.md) — the whole platform on one page
 - [data-flow.md](data-flow.md) — what happens to a test result, step by step
+- [How the platform works.md](How%20the%20platform%20works.md) — how failures are classified, and the workflow diagram from automation run to GO / HOLD / NO-GO
 
 ### Server (the brain) — `failure-triage-dashboard/server/src/`
 - [Domain & shared shapes](server/domain-types.md)
