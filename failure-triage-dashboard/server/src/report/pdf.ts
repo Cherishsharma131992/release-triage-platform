@@ -1,4 +1,5 @@
 import { createRequire } from 'module';
+import { APP_NAME } from '../../../contracts/domain';
 
 export class PdfUnavailableError extends Error {}
 
@@ -23,7 +24,7 @@ function chromium(): Chromium {
 }
 
 const footer = `<div style="width:100%;font:8px Segoe UI,Arial,sans-serif;color:#64748b;padding:0 12mm;display:flex;justify-content:space-between">
-  <span>Release Quality Intelligence · <span class="title"></span></span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+  <span>${APP_NAME.replace(/&/g, '&amp;')} · <span class="title"></span></span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
 
 /** Renders print-ready HTML to an A4 PDF with page numbers. */
 export async function htmlToPdf(html: string): Promise<Buffer> {

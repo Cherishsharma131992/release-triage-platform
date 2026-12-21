@@ -20,7 +20,7 @@ import type {
 
 export type * from '../../contracts/domain';
 import { canManuallyVerify, displayCategory, isManuallyVerified, passedInPlaywrightMcp } from '../../contracts/domain';
-export { ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
+export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {

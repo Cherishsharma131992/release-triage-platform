@@ -1,4 +1,5 @@
 import './loadEnv';
+import { APP_NAME } from '../../contracts/domain';
 import { createApp } from './app';
 import { bootstrap } from './bootstrap';
 import { config } from './config';
@@ -14,7 +15,7 @@ async function main() {
   });
   const app = createApp({ ...ctx, webDist: config.webDist });
   app.listen(config.port, () => {
-    console.log(`Release triage platform API on http://localhost:${config.port} (AI: ${ctx.ai.info.provider}/${ctx.ai.info.model})`);
+    console.log(`${APP_NAME} API on http://localhost:${config.port} (AI: ${ctx.ai.info.provider}/${ctx.ai.info.model})`);
     console.log(`Adapters: ${Object.entries(ctx.adapters).map(([k, a]) => `${k}=${a.adapter}`).join(', ')}`);
   });
   const poll = () =>

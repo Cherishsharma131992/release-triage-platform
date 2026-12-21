@@ -1,4 +1,5 @@
 import type { DefectAttachment, DefectTrackerAdapter } from '../../../contracts/adapters';
+import { APP_NAME } from '../../../contracts/domain';
 import type { Assessment, Attachment, DefectCreateOptions, FailureRecord, JiraPriority, NewDefectDraft, ReleaseImpact, ReportedDefect } from '../../../contracts/domain';
 import type { Store } from '../store/store';
 
@@ -93,7 +94,7 @@ export function buildBugDraft(a: Assessment, f: FailureRecord, options: DefectCr
     `- Recommended action: ${ai.recommendedAction}`,
     ...(stack ? ['', '## Stack trace', '```', stack, '```'] : []),
     '',
-    'Reported from the Release Quality Intelligence dashboard.',
+    `Reported from the ${APP_NAME}.`,
   ].join('\n');
 
   const priority = IMPACT_PRIORITY[f.releaseImpact];

@@ -1,3 +1,6 @@
+/** Name of the utility, shown on every page (dashboard, About page, PDF report) and in Jira texts it writes. */
+export const APP_NAME = 'AI-Powered Automation Failure Triage & Release Decision Platform';
+
 export type TestStatus = 'passed' | 'failed' | 'broken' | 'skipped';
 
 export type AttachmentKind = 'screenshot' | 'log' | 'trace' | 'video' | 'other';

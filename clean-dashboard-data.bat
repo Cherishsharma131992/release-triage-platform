@@ -2,7 +2,7 @@
 rem Deletes the dashboard's saved data so the next run starts empty.
 rem Double-click to run, or "clean-dashboard-data.bat /dryrun" to only list what would be deleted.
 setlocal EnableExtensions
-title Clean Release Triage dashboard data
+title Clean AI-Powered Automation Failure Triage ^& Release Decision Platform data
 cd /d "%~dp0"
 
 set "DRY=0"
@@ -11,8 +11,8 @@ set "FAILED=0"
 set "FOUND=0"
 
 echo.
-echo  Clean Release Triage dashboard data
-echo  ===================================
+echo  Clean AI-Powered Automation Failure Triage ^& Release Decision Platform data
+echo  ==========================================================================
 echo  Deletes, for every way of starting the dashboard:
 echo    - saved assessments (Assessment dropdown), failure history, waivers, screenshots
 echo      (applications\demo-shop\.live, applications\demo-shop\.upload-test, failure-triage-dashboard\server\data)

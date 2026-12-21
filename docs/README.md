@@ -1,4 +1,4 @@
-# Failure Triage Platform — File-by-File Guide (Plain English)
+# AI-Powered Automation Failure Triage & Release Decision Platform — File-by-File Guide (Plain English)
 
 This folder explains **every file in the repository in everyday language**. No
 programming background needed. Each page answers three questions:

@@ -1,4 +1,4 @@
-# Automation Failure Triage & Release Decision Platform
+# AI-Powered Automation Failure Triage & Release Decision Platform
 
 Single-page platform that turns an automation run into an evidence-backed **GO / NO-GO / HOLD** release recommendation for executives, without QA having to analyse each failure by hand. Failures are classified by a built-in, rule-based engine by default; an LLM (OpenAI or Anthropic) can optionally be plugged in.
 
