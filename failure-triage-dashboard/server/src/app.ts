@@ -17,6 +17,7 @@ import type { AiAssist } from './ai/aiAssist';
 import { reviewFailure } from './ai/aiFailureReview';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
 import { renderReportHtml, reportFileName } from './report/reportHtml';
+import { renderScriptFixHtml, scriptFixFileName, scriptFixReportFor } from './report/scriptFixReport';
 
 export interface AppDeps {
   store: Store;
@@ -179,6 +180,27 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     const a = store.getAssessment(req.params.id);
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
     res.type('html').send(renderReportHtml(a));
+  });
+
+  /** Script fix report: automation scripts that need fixing (locators, waits, changed functionality …), using earlier runs too. */
+  app.get('/api/assessments/:id/script-fixes', (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    res.json(scriptFixReportFor(store, a));
+  });
+
+  app.get('/api/assessments/:id/script-fixes.pdf', wrap(async (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    const pdf = await renderPdf(renderScriptFixHtml(scriptFixReportFor(store, a)));
+    const disposition = req.query.inline ? 'inline' : 'attachment';
+    res.set('Content-Disposition', `${disposition}; filename="${scriptFixFileName(a)}"`).type('application/pdf').send(pdf);
+  }));
+
+  app.get('/api/assessments/:id/script-fixes.html', (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    res.type('html').send(renderScriptFixHtml(scriptFixReportFor(store, a)));
   });
 
   app.post('/api/assessments', wrap(async (req, res) => {
