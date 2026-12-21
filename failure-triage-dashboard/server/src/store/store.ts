@@ -148,6 +148,15 @@ export class Store implements ArtifactSink {
     ).map((r) => this.mapHistory(r));
   }
 
+  /** Failures of other executions that ran no later than `executedAt` (script fix report). */
+  historyBefore(executedAt: string, excludeExecutionId: string): HistoryRecord[] {
+    return (
+      this.db
+        .prepare('SELECT * FROM history_failures WHERE executed_at <= ? AND execution_id != ? ORDER BY executed_at')
+        .all(executedAt, excludeExecutionId) as Record<string, unknown>[]
+    ).map((r) => this.mapHistory(r));
+  }
+
   historyCount(): number {
     return (this.db.prepare('SELECT COUNT(*) AS c FROM history_failures').get() as { c: number }).c;
   }

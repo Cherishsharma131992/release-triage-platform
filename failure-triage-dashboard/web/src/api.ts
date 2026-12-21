@@ -19,6 +19,8 @@ import type {
 } from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
+export type { ScriptFixItem, ScriptFixReport } from '../../contracts/scriptFixes';
+import type { ScriptFixReport } from '../../contracts/scriptFixes';
 import { canManuallyVerify, displayCategory, isManuallyVerified, isWaiverDeclined, passedInPlaywrightMcp } from '../../contracts/domain';
 export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, isWaiverDeclined, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
@@ -76,9 +78,11 @@ export const api = {
       body: JSON.stringify(w),
     }).then((r) => json<Waiver & { assessment?: Assessment }>(r)),
   artifactUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}`,
-  /** Fetches the assessment's PDF report and saves it under the server's file name. */
-  downloadReport: async (assessmentId: string) => {
-    const res = await fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/report.pdf`);
+  /** Script fix report: automation scripts that need fixing, from this run and earlier runs. */
+  scriptFixes: (assessmentId: string) => fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/script-fixes`).then((r) => json<ScriptFixReport>(r)),
+  /** Fetches a PDF report of the assessment (release report, or the script fix report) and saves it under the server's file name. */
+  downloadReport: async (assessmentId: string, file: 'report.pdf' | 'script-fixes.pdf' = 'report.pdf') => {
+    const res = await fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/${file}`);
     if (!res.ok) await json<never>(res);
     const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'release-report.pdf';
     const url = URL.createObjectURL(await res.blob());

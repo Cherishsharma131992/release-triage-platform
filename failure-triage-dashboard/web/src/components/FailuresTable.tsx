@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, api, canDecideWaiver, isWaiverDeclined, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
+import { ScriptFixDialog } from './ScriptFixDialog';
 import { WaiverForm } from './DefectsPanel';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
@@ -217,6 +218,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   onAiReview?: (f: FailureRecord) => void;
 }) {
   const [review, setReview] = useState<ReviewFilter>('ALL');
+  const [fixReport, setFixReport] = useState(false);
   const [waiving, setWaiving] = useState<FailureRecord | null>(null);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -257,8 +259,15 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
     <section className="card">
       <div className="card-head">
         <h3>Failures ({rows.length}{rows.length !== a.failures.length ? ` of ${a.failures.length}` : ''})</h3>
-        {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
+        <div className="card-actions">
+          {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
+          <button className="btn small" onClick={() => setFixReport(true)} data-testid="script-fix-open"
+            title="Automation scripts that need fixing (locators, waits, changed functionality, test data …), using earlier runs too">
+            Script fix report
+          </button>
+        </div>
       </div>
+      {fixReport && <ScriptFixDialog a={a} onClose={() => setFixReport(false)} />}
       <div className="row-filters" role="group" aria-label="Filter by review" data-testid="review-filters">
         <button
           className={`chip ${review === 'ALL' ? 'active' : ''}`}
