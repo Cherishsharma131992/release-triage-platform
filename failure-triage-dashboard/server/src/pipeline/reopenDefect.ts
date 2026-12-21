@@ -1,5 +1,5 @@
 import type { DefectTrackerAdapter } from '../../../contracts/adapters';
-import { canReopenDefect, type Assessment, type DefectComment, type FailureRecord, type ReportedDefect } from '../../../contracts/domain';
+import { APP_NAME, canReopenDefect, type Assessment, type DefectComment, type FailureRecord, type ReportedDefect } from '../../../contracts/domain';
 import type { Store } from '../store/store';
 import { BugReportError, errorHeadline } from './bugReport';
 
@@ -18,7 +18,7 @@ export function reopenComment(a: Assessment, f: FailureRecord): string {
   const error = errorHeadline(f.errorMessage);
   const failed = f.validation.attempts.filter((x) => x.status === 'failed').length;
   return [
-    `Reopened by the release triage dashboard: this bug re-occurred in release ${e.release} (build ${e.build}, ${e.environment}).`,
+    `Reopened by the ${APP_NAME}: this bug re-occurred in release ${e.release} (build ${e.build}, ${e.environment}).`,
     `Automated test ${test} failed in the run of ${new Date(e.startedAt).toISOString().slice(0, 10)}${
       failed ? ` and Playwright MCP reproduced it (${failed} of ${f.validation.attempts.length} re-run attempt(s) failed)` : ''
     }.`,

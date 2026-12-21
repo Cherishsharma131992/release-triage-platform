@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { APP_NAME } from '../api';
 
 /** Landing page shown before the first upload: what the utility does. Uploading starts from the top-right button. */
 
@@ -58,7 +59,7 @@ export function AboutPage() {
     <div className="about" data-testid="about-page">
       <section className="about-hero">
         <div className="about-hero-inner">
-          <span className="about-kicker">AI-powered release readiness</span>
+          <span className="about-kicker">{APP_NAME}</span>
           <h2>
             From red test runs to a <em>confident release decision</em>
           </h2>

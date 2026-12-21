@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type Assessment, type AssessmentListItem, type FailureRecord } from './api';
+import { api, APP_NAME, type Assessment, type AssessmentListItem, type FailureRecord } from './api';
 import { DecisionBanner } from './components/DecisionBanner';
 import { HealthPanel } from './components/HealthPanel';
 import { ClassificationPanel, type FailureFilter } from './components/ClassificationPanel';
@@ -100,8 +100,8 @@ export function App() {
         <div className="brand">
           <span className="logo">◆</span>
           <div>
-            <h1>Release Quality Intelligence</h1>
-            <p>Automation failure triage &amp; release decision</p>
+            <h1>{APP_NAME}</h1>
+            <p>Release quality intelligence</p>
           </div>
         </div>
         <div className="controls">

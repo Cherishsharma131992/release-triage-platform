@@ -1,4 +1,4 @@
-import { bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, needsBugReport, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
+import { APP_NAME, bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, needsBugReport, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { donutSegments, finalOutcome, sliceFigure } from '../../../contracts/finalOutcome';
 import { errorHeadline } from '../pipeline/bugReport';
@@ -115,7 +115,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
 <body>
   <div class="head">
     <div>
-      <div class="muted small">RELEASE QUALITY REPORT</div>
+      <div class="muted small">${esc(APP_NAME)} · RELEASE QUALITY REPORT</div>
       <h1>Release ${esc(e.release)} · build ${esc(e.build)}</h1>
       <div class="meta">
         <b>Environment</b><span>${esc(e.environment)}</span>
