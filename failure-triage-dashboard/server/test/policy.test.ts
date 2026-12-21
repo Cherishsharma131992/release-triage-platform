@@ -8,7 +8,7 @@ import { POLICY_PATH } from './helpers';
 describe('policy loader', () => {
   it('loads and hashes the default policy', () => {
     const p = parsePolicy(fs.readFileSync(POLICY_PATH, 'utf8'));
-    expect(p.rules).toHaveLength(11);
+    expect(p.rules).toHaveLength(12);
     expect(p.hash).toHaveLength(12);
   });
 
@@ -97,6 +97,49 @@ describe('reproduced application defect not reported in Jira (REL-010)', () => {
     expect(afterReport.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-006']);
 
     const waived = { ...reported, waiver: { approvedBy: 'qa lead', approverRole: 'VP', expiresAt: '2099-01-01T00:00:00Z' } } as unknown as FailureRecord;
+    expect(evaluatePolicy(policy, ctx(waived)).decision.decision).toBe('GO');
+  });
+});
+
+describe('declined waiver ("Record waiver: No", REL-012)', () => {
+  const policy = parsePolicy(fs.readFileSync(POLICY_PATH, 'utf8'));
+  const known = (severity: string, declined: boolean) =>
+    ({
+      id: 'f1', resultId: 'f1', testCaseKey: 'C40', testName: 'Apply promo code in cart', component: 'Cart', businessCritical: false,
+      testPriority: 'Normal', status: 'failed', category: 'KNOWN_OPEN_DEFECT', waiver: null,
+      jira: { issue: { key: 'SCRUM-40', summary: 'Promo code ignored', severity, priority: 'Medium', status: 'To Do', statusCategory: 'To Do' }, score: 1, method: 'TEST_CASE_LINK', reasons: [] },
+      waiverDeclined: declined ? { declinedAt: '2026-12-21T10:00:00Z' } : null,
+      finalAnalysis: { classification: 'APPLICATION_DEFECT', confidence: 0.9 },
+      validation: { status: 'NOT_REQUIRED', summary: '', attempts: [] },
+    }) as unknown as FailureRecord;
+  const ctx = (f: FailureRecord) => ({
+    release: '1.0.0',
+    health: { total: 10, passed: 9, failed: 1, broken: 0, skipped: 0, executed: 10, passRate: 90 },
+    failures: [f],
+    integrations: [],
+  });
+  const failedRules = (f: FailureRecord) => evaluatePolicy(policy, ctx(f)).decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId);
+
+  it('is HOLD while the waiver is undecided, NO-GO once it is declined', () => {
+    expect(failedRules(known('Minor', false))).toEqual(['REL-006']);
+    const { decision, impacts } = evaluatePolicy(policy, ctx(known('Minor', true)));
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-012']);
+    expect(decision.decision).toBe('NO_GO');
+    expect(decision.blockers).toEqual(['Waiver declined: open defect must be fixed before release: SCRUM-40']);
+    expect(decision.outstandingValidations).toEqual([]);
+    expect(impacts.f1.releaseImpact).toBe('BLOCKING');
+  });
+
+  it('moves a blocking defect from "waiting for a waiver" (HOLD) to the release blockers', () => {
+    expect(failedRules(known('Critical', false))).toEqual(['REL-002']);
+    const { decision } = evaluatePolicy(policy, ctx(known('Critical', true)));
+    expect(decision.criteria.filter((c) => !c.passed).map((c) => c.ruleId)).toEqual(['REL-012']);
+    expect(decision.decision).toBe('NO_GO');
+    expect(decision.outstandingValidations).toEqual([]);
+  });
+
+  it('is overruled by an approved waiver', () => {
+    const waived = { ...known('Minor', true), waiver: { approvedBy: 'qa lead', approverRole: 'VP', expiresAt: '2099-01-01T00:00:00Z' } } as unknown as FailureRecord;
     expect(evaluatePolicy(policy, ctx(waived)).decision.decision).toBe('GO');
   });
 });

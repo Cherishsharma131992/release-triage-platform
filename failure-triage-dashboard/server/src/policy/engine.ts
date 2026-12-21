@@ -13,7 +13,7 @@ import type {
 } from '../../../contracts/domain';
 import type { PassRateBasis } from '../../../contracts/domain';
 import { healthAfterRerun } from '../../../contracts/health';
-import { decisionGroupText, isManuallyVerified, needsBugReport } from '../../../contracts/domain';
+import { decisionGroupText, isManuallyVerified, isWaiverDeclined, needsBugReport } from '../../../contracts/domain';
 import { round } from '../util/text';
 import type { CheckId, ReleasePolicy } from './policy';
 
@@ -63,6 +63,8 @@ const CHECK_DESCRIPTIONS: Record<CheckId, string> = {
     'Every new failure whose Playwright MCP re-run failed differently from the original must be manually verified, whatever the test priority.',
   'new-application-defects-reported':
     'Every new application defect reproduced by Playwright MCP must be reported in Jira (then waived or fixed), whatever the test priority.',
+  'declined-waivers-fixed':
+    'An open Jira defect whose business waiver was declined ("Record waiver: No") must be fixed before the release.',
 };
 
 /** Deterministic release decision engine: same inputs + same policy ⇒ same decision. */
@@ -89,7 +91,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
     const defect = openDefect(f);
     if (defect) {
       if (f.waiver) impact = 'LOW';
-      else if (isBlocking(defect)) impact = 'BLOCKING';
+      else if (isBlocking(defect) || isWaiverDeclined(f)) impact = 'BLOCKING';
       else impact = defect.severity === 'Major' ? 'MEDIUM' : 'LOW';
       if (!countedDefects.has(defect.key)) {
         countedDefects.add(defect.key);
@@ -146,7 +148,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
   const unwaivedBlockingDefects = () => {
     const hits = ctx.failures.filter((f) => {
       const d = openDefect(f);
-      return d && isBlocking(d) && !f.waiver;
+      return d && isBlocking(d) && !f.waiver && !isWaiverDeclined(f);
     });
     return [...new Map(hits.map((f) => [f.jira!.issue.key, f])).values()];
   };
@@ -220,7 +222,7 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
     'known-defects-approved': () => {
       const hits = ctx.failures.filter((f) => {
         const d = openDefect(f);
-        return d && !isBlocking(d) && !f.waiver;
+        return d && !isBlocking(d) && !f.waiver && !isWaiverDeclined(f);
       });
       const defects = [...new Map(hits.map((f) => [f.jira!.issue.key, f])).values()];
       return {
@@ -269,6 +271,17 @@ export function evaluatePolicy(policy: ReleasePolicy, ctx: PolicyContext): Polic
         items: hits.map((f) =>
           finding(f, `Business-critical failure below ${policy.thresholds.minConfidenceForCritical} confidence`, testItem(f, `confidence ${f.finalAnalysis.confidence}`)),
         ),
+      };
+    },
+    'declined-waivers-fixed': () => {
+      // "Record waiver: No": the business will not accept these open defects for the release, so they must be fixed.
+      const hits = ctx.failures.filter((f) => openDefect(f) && isWaiverDeclined(f));
+      const defects = [...new Map(hits.map((f) => [f.jira!.issue.key, f])).values()];
+      return {
+        passed: defects.length === 0,
+        details: defects.length ? `${defects.length} open defect(s) whose business waiver was declined: fix before release.` : 'No declined waivers.',
+        evidence: defects.map((f) => `${defectLabel(f.jira!.issue)} — ${f.jira!.issue.summary} [${f.testCaseKey}]: waiver declined, must be fixed`),
+        items: defects.map((f) => finding(f, 'Waiver declined: open defect must be fixed before release', defectItem(f))),
       };
     },
     'new-application-defects-reported': () => {

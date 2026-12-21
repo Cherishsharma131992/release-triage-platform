@@ -87,3 +87,7 @@ rules:
     check: different-failures-verified
     name: Different failures on Playwright MCP re-run are manually verified
     onFail: NO_GO            # "Different failure" rows without the Manually verified toggle
+  - id: REL-012
+    check: declined-waivers-fixed
+    name: Known defects whose waiver was declined are fixed
+    onFail: NO_GO            # "Record waiver: No": the business will not accept the defect for this release

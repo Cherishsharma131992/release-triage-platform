@@ -37,6 +37,8 @@ export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdde
                 <td className="small">
                   {d.waiver ? (
                     <span title={d.waiver.justification}>✔ {d.waiver.approvedBy} ({d.waiver.approverRole}) until {d.waiver.expiresAt.slice(0, 10)}</span>
+                  ) : d.waiverDeclined ? (
+                    <span className="declined" title="Record waiver: No (Failures table). Click Yes there to record a waiver after all.">✗ Declined: must be fixed</span>
                   ) : d.issue.statusCategory !== 'Done' ? (
                     <button className="btn small" onClick={() => setTarget(d)}>Record waiver</button>
                   ) : (

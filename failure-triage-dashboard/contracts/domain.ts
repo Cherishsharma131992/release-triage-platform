@@ -323,7 +323,20 @@ export interface FailureRecord {
   manualVerification?: ManualVerification | null;
   /** Advisory review by the AI ("Validate using AI"); it never changes the classification or the release decision. */
   aiReview?: AiReview | null;
+  /**
+   * The business decided not to waive this failure's Jira defect ("Record waiver: No"): it must be fixed before the
+   * release (release policy: NO-GO). Set on every failure of that defect; a waiver recorded later takes precedence.
+   */
+  waiverDeclined?: WaiverDeclined | null;
 }
+
+/** "Record waiver: No" for a Jira defect. */
+export interface WaiverDeclined {
+  declinedAt: string;
+}
+
+/** The failure's Jira defect is not waived and the business declined a waiver: it must be fixed. */
+export const isWaiverDeclined = (f: Pick<FailureRecord, 'waiver' | 'waiverDeclined'>): boolean => !f.waiver && !!f.waiverDeclined;
 
 /** What the AI concluded about a failure the re-run could not settle (different failure / inconclusive). */
 export interface AiReview {
@@ -515,6 +528,8 @@ export interface DefectSummary {
   failureIds: string[];
   category: FailureCategory;
   waiver: Waiver | null;
+  /** "Record waiver: No": the business declined a waiver, the defect must be fixed. */
+  waiverDeclined?: boolean;
   releaseImpact: ReleaseImpact;
 }
 

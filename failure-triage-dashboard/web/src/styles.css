@@ -135,3 +135,10 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .chip.review-chip.review-PENDING{border-color:#fca5a5;color:#991b1b}.chip.review-chip.review-DONE{border-color:#86efac;color:#166534}
 .chip.review-chip.review-PENDING.active{background:#fee2e2;box-shadow:0 0 0 1px #dc2626;border-color:#dc2626}.chip.review-chip.review-DONE.active{background:#dcfce7;box-shadow:0 0 0 1px #16a34a;border-color:#16a34a}
 .waived{margin-top:4px;color:#166534}.btn.record-waiver{margin-top:4px;display:block}
+.waiver-decision{margin-top:4px}.waiver-choice{display:flex;align-items:center;gap:6px;font-size:12px}
+.yes-no{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.yn{font:inherit;font-size:12px;padding:2px 10px;border:0;background:#fff;color:var(--ink);cursor:pointer}.yn+.yn{border-left:1px solid var(--line)}
+.yn:hover:not(:disabled){background:#f1f5f9}.yn:disabled{cursor:default}.yn.yes:hover:not(:disabled){background:#dcfce7;color:#166534}
+.yn.no.on{background:#fee2e2;color:#991b1b;font-weight:600}
+.btn.record-waiver:disabled{opacity:.45;cursor:not-allowed}
+.declined{color:#b91c1c;font-weight:600;margin-top:4px;display:block}

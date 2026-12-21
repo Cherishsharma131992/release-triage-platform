@@ -16,7 +16,7 @@ import type {
   TestResult,
   ValidationSummary,
 } from '../../../contracts/domain';
-import { canManuallyVerify, isManuallyVerified } from '../../../contracts/domain';
+import { canManuallyVerify, isManuallyVerified, isWaiverDeclined } from '../../../contracts/domain';
 import { evaluatePolicy } from '../policy/engine';
 import type { ReleasePolicy } from '../policy/policy';
 import type { HistoryRecord, Store } from '../store/store';
@@ -520,6 +520,12 @@ export class AssessmentService {
   private carryOverManualVerification(executionId: string, failures: FailureRecord[]): void {
     const prev = this.previousAssessment(executionId);
     if (!prev) return;
+    // "Record waiver: No" is a decision about the Jira defect: keep it for the failures still linked to that defect.
+    const declined = new Map(prev.failures.filter((f) => f.jira && f.waiverDeclined).map((f) => [f.jira!.issue.key, f.waiverDeclined!]));
+    for (const f of failures) {
+      const d = f.jira && declined.get(f.jira.issue.key);
+      if (d) f.waiverDeclined = d;
+    }
     const byId = new Map(prev.failures.filter((f) => isManuallyVerified(f)).map((f) => [f.id, f]));
     for (const f of failures) {
       const p = byId.get(f.id);
@@ -578,6 +584,7 @@ export class AssessmentService {
           failureIds: [f.id],
           category: f.category,
           waiver: f.waiver,
+          waiverDeclined: isWaiverDeclined(f),
           releaseImpact: f.releaseImpact,
         });
       }

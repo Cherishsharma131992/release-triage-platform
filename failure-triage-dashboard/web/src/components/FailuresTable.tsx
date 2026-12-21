@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, needsWaiverDecision, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
+import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, api, canDecideWaiver, isWaiverDeclined, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 import { WaiverForm } from './DefectsPanel';
@@ -16,8 +16,15 @@ const matches = (f: FailureRecord, filter: FailureFilter) => {
   }
 };
 
-/** Approved waiver of the row's Jira defect, or the button to record one. */
-function WaiverCell({ f, onWaive }: { f: FailureRecord; onWaive: (f: FailureRecord) => void }) {
+/** Waiver handlers for a row: "Yes" opens the waiver dialog, "No" declines the waiver (the defect must be fixed). */
+interface WaiverActions {
+  onWaive: (f: FailureRecord) => void;
+  onDecide: (f: FailureRecord, declined: boolean) => void;
+  busy: string | null;
+}
+
+/** Approved waiver of the row's Jira defect, or "Waiver? Yes / No" with the "Record waiver" button. */
+function WaiverCell({ f, actions }: { f: FailureRecord; actions: WaiverActions }) {
   if (f.waiver) {
     return (
       <div className="waived small" title={f.waiver.justification} data-testid="row-waiver">
@@ -25,26 +32,62 @@ function WaiverCell({ f, onWaive }: { f: FailureRecord; onWaive: (f: FailureReco
       </div>
     );
   }
-  if (!needsWaiverDecision(f) || !f.jira) return null;
+  if (!canDecideWaiver(f) || !f.jira) return null;
+  const key = f.jira.issue.key;
+  const declined = isWaiverDeclined(f);
+  const busy = actions.busy === f.id;
+  const click = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
   return (
-    <button
-      className="btn ghost small record-waiver"
-      data-testid="record-waiver"
-      title={`Record a business waiver for ${f.jira.issue.key} if it can be accepted for this release`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onWaive(f);
-      }}
-    >
-      Record waiver
-    </button>
+    <div className="waiver-decision" data-testid="waiver-decision">
+      <div className="waiver-choice">
+        <span className="muted">Waiver?</span>
+        <span className="yes-no" role="group" aria-label={`Record a business waiver for ${key}?`}>
+          <button
+            className="yn yes"
+            disabled={busy}
+            onClick={click(() => (declined ? actions.onDecide(f, false) : actions.onWaive(f)))}
+            title={`Yes: record a business waiver for ${key}`}
+            data-testid="waiver-yes"
+          >
+            Yes
+          </button>
+          <button
+            className={`yn no ${declined ? 'on' : ''}`}
+            disabled={busy || declined}
+            aria-pressed={declined}
+            onClick={click(() => actions.onDecide(f, true))}
+            title={`No: the business does not accept ${key} for this release; it must be fixed (release decision: NO-GO)`}
+            data-testid="waiver-no"
+          >
+            No
+          </button>
+        </span>
+      </div>
+      <button
+        className="btn ghost small record-waiver"
+        data-testid="record-waiver"
+        disabled={declined || busy}
+        title={declined ? `Waiver declined for ${key}: click Yes to record one after all` : `Record a business waiver for ${key} if it can be accepted for this release`}
+        onClick={click(() => actions.onWaive(f))}
+      >
+        Record waiver
+      </button>
+      {declined && (
+        <div className="declined small" data-testid="waiver-declined">
+          ✗ Waiver declined: must be fixed before release
+        </div>
+      )}
+    </div>
   );
 }
 
 /** Matched Jira defect, the bug reported from the dashboard, or the button to report one. */
-function JiraCell({ f, onReport, onReopen, onComment, onWaive }: {
+function JiraCell({ f, onReport, onReopen, onComment, waiver }: {
   f: FailureRecord;
-  onWaive: (f: FailureRecord) => void;
+  waiver: WaiverActions;
   onReport: (f: FailureRecord) => void;
   onReopen: (f: FailureRecord) => void;
   onComment: (f: FailureRecord) => void;
@@ -86,7 +129,7 @@ function JiraCell({ f, onReport, onReopen, onComment, onWaive }: {
           </button>
         )}
         {n > 0 && <div className="muted" data-testid="jira-comment-count">💬 {n} comment{n > 1 ? 's' : ''} added</div>}
-        <WaiverCell f={f} onWaive={onWaive} />
+        <WaiverCell f={f} actions={waiver} />
       </>
     );
   }
@@ -175,6 +218,26 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
 }) {
   const [review, setReview] = useState<ReviewFilter>('ALL');
   const [waiving, setWaiving] = useState<FailureRecord | null>(null);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const waiverActions: WaiverActions = {
+    onWaive: setWaiving,
+    busy: deciding,
+    // No: declined (re-applies the release policy). Yes after No: clear the decline, then open the waiver dialog.
+    onDecide: async (f, declined) => {
+      if (!f.jira) return;
+      setDeciding(f.id);
+      setDecisionError(null);
+      try {
+        onChanged(await api.setWaiverDecision(a.id, f.jira.issue.key, declined));
+        if (!declined) setWaiving(f);
+      } catch (e) {
+        setDecisionError(`${f.jira.issue.key}: ${(e as Error).message}`);
+      } finally {
+        setDeciding(null);
+      }
+    },
+  };
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
@@ -219,6 +282,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
           </button>
         ))}
       </div>
+      {decisionError && <div className="error-text small" role="alert" data-testid="waiver-decision-error">{decisionError}</div>}
       <table className="table failures" data-testid="failures-table">
         <thead>
           <tr>
@@ -253,7 +317,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
                 <span className={`pill cls-${f.finalAnalysis.classification}`}>{pretty(f.finalAnalysis.classification)}</span>
                 <div className="muted small">confidence {pct(f.finalAnalysis.confidence)}</div>
               </td>
-              <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} onWaive={setWaiving} /></td>
+              <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} waiver={waiverActions} /></td>
               <td className="small">
                 {pretty(f.validation.status)}
                 {onAiReview && (f.aiReview || (aiEnabled && canAiReview(f))) && (
