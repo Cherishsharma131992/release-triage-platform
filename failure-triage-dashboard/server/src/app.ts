@@ -81,6 +81,7 @@ const BugReportInput = z.object({
   attachEvidence: z.boolean().default(true),
 });
 
+const WaiverDecisionInput = z.object({ declined: z.boolean({ required_error: 'declined (true or false) is required' }) });
 const ManualVerificationInput = z.object({ verified: z.boolean({ required_error: 'verified (true or false) is required' }) });
 
 const CommentInput = z.object({
@@ -219,6 +220,29 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     res.json({ assessment });
   }));
 
+  /**
+   * "Record waiver: No / Yes" for an open Jira defect of the assessment. No (declined: true) means the business will
+   * not accept the defect for this release: it must be fixed, and the release policy (REL-012) decides NO-GO.
+   * Yes (declined: false) clears that decision so a waiver can be recorded. Re-applies the policy (no re-run).
+   */
+  app.put('/api/assessments/:id/defects/:key/waiver-decision', wrap(async (req, res) => {
+    const { declined } = WaiverDecisionInput.parse(req.body);
+    const { id, key } = req.params;
+    const a = store.getAssessment(id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    const linked = a.failures.filter((f) => f.jira?.issue.key === key);
+    if (!linked.length) return res.status(404).json({ error: `No failure of this assessment is linked to ${key}` });
+    if (declined && linked.some((f) => f.waiver)) {
+      return res.status(409).json({ error: `${key} already has an approved business waiver for this release` });
+    }
+    const assessment = await service.reevaluate(id, (stored) => {
+      for (const f of stored.failures) {
+        if (f.jira?.issue.key === key) f.waiverDeclined = declined ? { declinedAt: new Date().toISOString() } : null;
+      }
+    });
+    res.json({ assessment });
+  }));
+
   /** Predefined comments (and comments added so far) for the Jira defect of a known open defect. */
   app.get('/api/assessments/:id/failures/:failureId/jira-comment', (req, res) => {
     res.json(comments.options(req.params.id, req.params.failureId));
@@ -299,7 +323,12 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     if (assessmentId && !store.getAssessment(assessmentId)) return res.status(404).json({ error: 'Assessment not found' });
     const waiver = { id: newId('WVR'), approvedAt: new Date().toISOString(), ...input };
     store.addWaiver(waiver);
-    const assessment = assessmentId ? await service.reevaluate(assessmentId) : undefined;
+    // A waiver replaces an earlier "Record waiver: No" for the same defect.
+    const assessment = assessmentId
+      ? await service.reevaluate(assessmentId, (a) => {
+          for (const f of a.failures) if (f.jira?.issue.key === input.jiraKey) f.waiverDeclined = null;
+        })
+      : undefined;
     res.status(201).json({ ...waiver, ...(assessment ? { assessment } : {}) });
   }));
 

@@ -19,8 +19,8 @@ import type {
 } from '../../contracts/domain';
 
 export type * from '../../contracts/domain';
-import { canManuallyVerify, displayCategory, isManuallyVerified, passedInPlaywrightMcp } from '../../contracts/domain';
-export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
+import { canManuallyVerify, displayCategory, isManuallyVerified, isWaiverDeclined, passedInPlaywrightMcp } from '../../contracts/domain';
+export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, isWaiverDeclined, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
@@ -110,6 +110,13 @@ export const api = {
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/reopen`, { comment })
       .then((r) => json<{ reopened: ReportedDefect; issue: JiraIssue; warning: string | null; assessment: Assessment }>(r)),
   /** Marks a new failure (no Jira) as manually verified or clears it; returns the re-evaluated assessment. */
+  /** "Record waiver: No" (declined) or "Yes" (clears it) for an open Jira defect; returns the re-evaluated assessment. */
+  setWaiverDecision: (assessmentId: string, jiraKey: string, declined: boolean) =>
+    fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/defects/${encodeURIComponent(jiraKey)}/waiver-decision`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ declined }),
+    }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
   setManualVerification: (assessmentId: string, failureId: string, verified: boolean) =>
     fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/manual-verification`, {
       method: 'PUT',
@@ -146,15 +153,18 @@ export function rowStatus(f: FailureRecord): RowStatus {
  * Whether a person still has to review a failure row:
  * PENDING: a bug to report or reopen in Jira; a new failure to verify manually; or an open Jira defect (known, or
  *   reported / reopened from the dashboard) without a business waiver or a comment added from the dashboard;
- * DONE: reviewed: the defect has an approved waiver or a comment added from the dashboard (reopening adds one),
+ * DONE: reviewed: the defect has an approved or declined ("No") waiver, or a comment added from the dashboard (reopening adds one),
  *   or the test case was verified manually;
  * NONE: nothing to review (passed in the Playwright MCP re-run, or its Jira bug is already done).
  */
 export type ReviewState = 'PENDING' | 'DONE' | 'NONE';
 
-/** An open Jira defect (matched, or reported / reopened from the dashboard) that can still get a business waiver. */
-export const needsWaiverDecision = (f: FailureRecord) =>
+/** An open Jira defect (matched, or reported / reopened from the dashboard): it can get a business waiver (Yes / No). */
+export const canDecideWaiver = (f: FailureRecord) =>
   !f.waiver && (f.jira ? f.jira.issue.statusCategory !== 'Done' : !!f.reportedDefect);
+
+/** An open Jira defect whose waiver is still undecided (neither waived nor declined). */
+export const needsWaiverDecision = (f: FailureRecord) => canDecideWaiver(f) && !isWaiverDeclined(f);
 
 /** A comment was added to the failure's Jira defect from the dashboard (e.g. "re-occurred in this release"). */
 const commentedInJira = (f: FailureRecord) => (f.jiraComments?.length ?? 0) > 0;
@@ -162,7 +172,7 @@ const commentedInJira = (f: FailureRecord) => (f.jiraComments?.length ?? 0) > 0;
 export function reviewState(f: FailureRecord): ReviewState {
   const status = rowStatus(f);
   if (status === 'REPORT_BUG' || status === 'VERIFY' || (needsWaiverDecision(f) && !commentedInJira(f))) return 'PENDING';
-  if (f.waiver || isManuallyVerified(f) || commentedInJira(f)) return 'DONE';
+  if (f.waiver || isWaiverDeclined(f) || isManuallyVerified(f) || commentedInJira(f)) return 'DONE';
   return 'NONE';
 }
 
@@ -172,7 +182,7 @@ export function reviewNeed(f: FailureRecord): string {
   if (status === 'REPORT_BUG') return f.closedDefect ? 'Reopen the matching closed bug, or report a new bug in Jira' : 'Report the bug in Jira';
   if (status === 'VERIFY') return 'Verify the test case manually';
   const key = f.jira?.issue.key ?? f.reportedDefect?.key;
-  return `Open defect ${key}: add a comment in Jira, or record a business waiver if it can be accepted for this release`;
+  return `Open defect ${key}: add a comment in Jira, or decide on a business waiver (Yes: record it, No: it must be fixed)`;
 }
 
 /** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */

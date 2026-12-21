@@ -227,7 +227,11 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
     <tbody>${a.defects
       .map(
         (df) => `<tr><td>${link(df.issue.url, df.issue.key)}<div class="muted small">${esc(df.issue.summary)}</div></td><td>${esc(df.issue.severity)} / ${esc(df.issue.priority)}</td><td>${esc(df.issue.status)}</td><td class="mono small" style="white-space:nowrap">${esc(df.linkedTestCases.join(', '))}</td><td><span class="pill impact-${df.releaseImpact}">${pretty(df.releaseImpact)}</span></td><td class="small">${
-          df.waiver ? `${esc(df.waiver.approvedBy)} (${esc(df.waiver.approverRole)}) until ${esc(df.waiver.expiresAt.slice(0, 10))}` : '<span class="muted">—</span>'
+          df.waiver
+            ? `${esc(df.waiver.approvedBy)} (${esc(df.waiver.approverRole)}) until ${esc(df.waiver.expiresAt.slice(0, 10))}`
+            : df.waiverDeclined
+              ? '<b>Declined</b>: must be fixed before release'
+              : '<span class="muted">—</span>'
         }</td></tr>`,
       )
       .join('')}</tbody>
