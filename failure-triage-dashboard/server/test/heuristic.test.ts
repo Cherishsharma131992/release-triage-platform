@@ -22,3 +22,28 @@ describe('heuristic classification of Playwright assertion errors', () => {
     expect(final.classification).toBe('APPLICATION_DEFECT');
   });
 });
+
+describe('re-run outcomes for environment and test data failures', () => {
+  const ai = new HeuristicProvider();
+  const DATA = 'Error: Test data missing: loyalty account loyal@shop.test not found in seed data for local-demo';
+  const after = async (msg: string, status: string) => {
+    const initial = await ai.classifyFailure(input(msg));
+    return ai.assessValidation({ initial, validation: { eligible: true, status, attempts: [], summary: status } } as never);
+  };
+
+  it('keeps an explicit test data failure when the re-run could not complete or failed differently', async () => {
+    expect((await after(DATA, 'INCONCLUSIVE')).classification).toBe('TEST_DATA');
+    const different = await after(DATA, 'DIFFERENT_FAILURE');
+    expect(different.classification).toBe('TEST_DATA');
+    expect(different.confidence).toBeLessThanOrEqual(0.6);
+  });
+
+  it('keeps an environment failure reproduced by the re-run', async () => {
+    expect((await after('Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:4199', 'REPRODUCED')).classification).toBe('ENVIRONMENT');
+  });
+
+  it('still makes other different failures inconclusive', async () => {
+    expect((await after(PW('€40.00'), 'DIFFERENT_FAILURE')).classification).toBe('INCONCLUSIVE');
+    expect((await after('TypeError: x is not a function', 'DIFFERENT_FAILURE')).classification).toBe('INCONCLUSIVE');
+  });
+});

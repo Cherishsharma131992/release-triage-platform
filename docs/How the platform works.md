@@ -49,8 +49,10 @@ New failures without a Jira bug are re-run **3 times**.
 | Fails the same way every time | Flaky, Inconclusive or Timing becomes a **genuine defect**. Other categories stay, with higher confidence. |
 | Sometimes passes, sometimes fails | Becomes **Flaky**. A genuine defect stays one, noted as a possible race condition. |
 | Passes every time | A genuine defect becomes **Inconclusive** and needs a manual check, because one passing re-run doesn't prove the bug is gone. Environment, Timing and Flaky are confirmed. |
-| Fails with a different error | **Inconclusive** |
-| Re-run could not complete | **Inconclusive** (environment issues stay environment) |
+| Fails with a different error | **Inconclusive**. A test data issue stays **Test data**: the re-run used the same data and did not pass. |
+| Re-run could not complete | **Inconclusive**. Environment and test data issues keep their category. |
+
+The same outage worded differently counts as "fails the same way": for example `connect ECONNREFUSED 127.0.0.1:4199` from the script and `net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4199/health` from the browser re-run (same kind of failure, same host and port). The environment issue is then confirmed.
 
 ### Step 4: Groups shown on the dashboard
 

@@ -10,7 +10,10 @@ attempts it labels the result:
 - **INCONCLUSIVE** — couldn't run (browser error, unparseable steps)
 
 `sameUnmetExpectation` spots that two differently-worded errors are really
-the same failed assertion. It also marks tests as NOT_ELIGIBLE (no re-run
+the same failed assertion. `sameInfrastructureFailure` does the same for outages:
+the script's `ECONNREFUSED 127.0.0.1:4199` and the browser's
+`net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4199/health` are the same kind of
+failure on the same host and port, so the re-run counts as REPRODUCED. It also marks tests as NOT_ELIGIBLE (no re-run
 approval) or NOT_REQUIRED.
 
 **Why it exists:** A re-run is evidence, not a verdict — this file translates
