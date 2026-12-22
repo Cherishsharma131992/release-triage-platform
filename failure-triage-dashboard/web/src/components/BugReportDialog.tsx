@@ -3,6 +3,22 @@ import { api, type Assessment, type Attachment, type DefectCreateOptions, type F
 
 const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
+type Loaded = { draft: NewDefectDraft; options: DefectCreateOptions; evidence: Attachment[] };
+type Sent = { reported: ReportedDefect; warning: string | null; assessment: Assessment };
+
+/** What a Jira issue dialog creates: a bug for a failure, or the "Scripts to Fix" ticket. */
+export interface IssueSource {
+  /** Changes when the dialog should load a new draft. */
+  id: string;
+  title: string;
+  subject: string;
+  preparing: string;
+  load: () => Promise<Loaded>;
+  send: (draft: NewDefectDraft, attachEvidence: boolean) => Promise<Sent>;
+  /** Shown once the issue is created. */
+  doneNote: (r: ReportedDefect) => string;
+}
+
 /**
  * Bug report for a failure, prefilled from the triage (steps, error, Playwright MCP re-runs, environment).
  * Nothing is sent to Jira until the user reviews it and clicks Submit.
@@ -10,6 +26,25 @@ const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 export function BugReportDialog({ a, f, onClose, onReported }: {
   a: Assessment;
   f: FailureRecord;
+  onClose: () => void;
+  onReported: (updated: Assessment) => void;
+}) {
+  const env = f.finalAnalysis.classification === 'ENVIRONMENT';
+  const source: IssueSource = {
+    id: `${a.id}/${f.id}`,
+    title: env ? 'Report environment issue in Jira' : 'Report bug in Jira',
+    subject: f.testCaseKey ?? f.testName,
+    preparing: 'Preparing the bug report…',
+    load: () => api.bugDraft(a.id, f.id),
+    send: (draft, attach) => api.reportBug(a.id, f.id, draft, attach),
+    doneNote: (r) => `The failure now shows this bug. The next assessment matches the failure to ${r.key} through the test case label.`,
+  };
+  return <JiraIssueDialog source={source} onClose={onClose} onReported={onReported} />;
+}
+
+/** Prefilled Jira issue form: reviewed and edited in the dashboard, sent only on Submit. */
+export function JiraIssueDialog({ source, onClose, onReported }: {
+  source: IssueSource;
   onClose: () => void;
   onReported: (updated: Assessment) => void;
 }) {
@@ -28,7 +63,7 @@ export function BugReportDialog({ a, f, onClose, onReported }: {
 
   useEffect(() => {
     let alive = true;
-    api.bugDraft(a.id, f.id).then(
+    source.load().then(
       (r) => {
         if (!alive) return;
         setDraft(r.draft);
@@ -43,7 +78,7 @@ export function BugReportDialog({ a, f, onClose, onReported }: {
     return () => {
       alive = false;
     };
-  }, [a.id, f.id]);
+  }, [source.id]);
 
   const set = <K extends keyof NewDefectDraft>(k: K, v: NewDefectDraft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
 
@@ -52,7 +87,7 @@ export function BugReportDialog({ a, f, onClose, onReported }: {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const r = await api.reportBug(a.id, f.id, { ...draft, labels: list(labels), components: list(components), affectsVersions: list(versions) }, attach && evidence.length > 0);
+      const r = await source.send({ ...draft, labels: list(labels), components: list(components), affectsVersions: list(versions) }, attach && evidence.length > 0);
       setDone({ reported: r.reported, warning: r.warning });
       onReported(r.assessment);
     } catch (e) {
@@ -66,14 +101,14 @@ export function BugReportDialog({ a, f, onClose, onReported }: {
 
   return (
     <div className="modal-backdrop" onClick={submitting ? undefined : onClose}>
-      <div className="modal wide bug-dialog" onClick={(e) => e.stopPropagation()} data-testid="bug-dialog" role="dialog" aria-label="Report bug in Jira">
+      <div className="modal wide bug-dialog" onClick={(e) => e.stopPropagation()} data-testid="bug-dialog" role="dialog" aria-label={source.title}>
         <div className="bug-head">
-          <h3>Report bug in Jira</h3>
-          <span className="mono small muted">{f.testCaseKey ?? f.testName}</span>
+          <h3>{source.title}</h3>
+          <span className="mono small muted">{source.subject}</span>
         </div>
 
         {loadError && <div className="error">{loadError}</div>}
-        {!loadError && !draft && <p className="muted">Preparing the bug report…</p>}
+        {!loadError && !draft && <p className="muted">{source.preparing}</p>}
 
         {done ? (
           <div className="bug-done" data-testid="bug-created">
@@ -82,9 +117,7 @@ export function BugReportDialog({ a, f, onClose, onReported }: {
               {done.reported.attachments > 0 && ` with ${done.reported.attachments} screenshot${done.reported.attachments > 1 ? 's' : ''}`}.
             </p>
             {done.warning && <div className="warn-box small">{done.warning}</div>}
-            <p className="muted small">
-              The failure now shows this bug. The next assessment matches the failure to {done.reported.key} through the test case label.
-            </p>
+            <p className="muted small">{source.doneNote(done.reported)}</p>
             <div className="modal-actions">
               <a className="btn ghost" href={done.reported.url} target="_blank" rel="noreferrer">Open in Jira</a>
               <button className="btn" onClick={onClose}>Close</button>

@@ -26,6 +26,7 @@ import { computeFingerprint } from './fingerprint';
 import { analyzeHistory } from './history';
 import { correlateWithJira, matchClosedDefect, type CorrelationInput } from './jiraCorrelation';
 import { notEligible, notRequired, revalidate } from './revalidation';
+import { defectsOnly } from './scriptFixTicket';
 
 export const PLATFORM_VERSION = '0.1.0';
 
@@ -183,7 +184,7 @@ export class AssessmentService {
     let candidates: JiraIssue[] = [];
     if (jiraUp()) {
       try {
-        candidates = await adapters.defects.searchIssues({ text: '', testCaseKey: null, components: [], openOnly: true });
+        candidates = defectsOnly(await adapters.defects.searchIssues({ text: '', testCaseKey: null, components: [], openOnly: true }));
       } catch (err) {
         integrations.fail(adapters.defects, err);
       }
@@ -202,6 +203,7 @@ export class AssessmentService {
     const rerunCandidates = () =>
       (freshCandidates ??= adapters.defects
         .searchIssues({ text: '', testCaseKey: null, components: [], openOnly: true })
+        .then(defectsOnly)
         .catch((err) => {
           integrations.fail(adapters.defects, err, true);
           return candidates;
@@ -213,7 +215,7 @@ export class AssessmentService {
     const closedCandidates = () =>
       (closedIssues ??= adapters.defects
         .searchIssues({ text: '', testCaseKey: null, components: [], openOnly: false })
-        .then((all) => all.filter((i) => i.statusCategory === 'Done'))
+        .then((all) => defectsOnly(all).filter((i) => i.statusCategory === 'Done'))
         .catch((err) => {
           integrations.fail(adapters.defects, err, true);
           return [];

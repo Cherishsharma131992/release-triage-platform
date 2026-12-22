@@ -43,6 +43,7 @@ interface Finding {
 /** Why a failure's validation is pending, as a short reason shared by similar failures. */
 function pendingValidationReason(f: FailureRecord): string {
   if (f.validation.status === 'DIFFERENT_FAILURE') return 'Different failure on Playwright MCP re-run';
+  if (f.validation.status === 'INCONCLUSIVE' && f.finalAnalysis.classification === 'ENVIRONMENT') return 'Environment issue, Playwright MCP re-run could not complete: report it in Jira';
   if (f.validation.status === 'INCONCLUSIVE') return 'Playwright MCP validation inconclusive';
   if (f.validation.status === 'NOT_ELIGIBLE') return 'Application defect not re-validated by Playwright MCP';
   return 'Classification inconclusive';

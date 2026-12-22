@@ -2,7 +2,7 @@ import { APP_NAME, type Assessment, type FailureRecord } from '../../../contract
 import { buildScriptFixReport, type ScriptFixItem, type ScriptFixReport } from '../../../contracts/scriptFixes';
 import type { Store } from '../store/store';
 
-/** Script fix report of an assessment: this run's failures plus the failure history of earlier runs. */
+/** Scripts to Fix Report of an assessment: this run's failures plus the failure history of earlier runs. */
 export function scriptFixReportFor(store: Store, a: Assessment, generatedAt = new Date()): ScriptFixReport {
   const past = store.historyBefore(a.execution.finishedAt, a.execution.executionId);
   // Details (name, script, stack) of tests that only failed earlier: from the latest earlier assessment that has them.
@@ -44,11 +44,11 @@ function itemHtml(i: ScriptFixItem): string {
   </div>`;
 }
 
-/** Print-ready HTML of the script fix report (rendered to PDF by ./pdf). */
+/** Print-ready HTML of the Scripts to Fix Report (rendered to PDF by ./pdf). */
 export function renderScriptFixHtml(r: ScriptFixReport): string {
   const summary = r.groups.map((g) => `<li><b>${g.items.length}</b> ${esc(g.label)}</li>`).join('');
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Script fix report · ${esc(r.release)} · ${esc(r.build)}</title>
+<html lang="en"><head><meta charset="utf-8"><title>Scripts to Fix Report · ${esc(r.release)} · ${esc(r.build)}</title>
 <style>
   @page { size: A4; margin: 16mm 12mm; }
   * { box-sizing: border-box; }

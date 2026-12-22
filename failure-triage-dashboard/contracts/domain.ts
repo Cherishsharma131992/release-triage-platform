@@ -127,12 +127,29 @@ export const needsBugReport = (f: Pick<FailureRecord, 'category' | 'validation' 
 export const canReopenDefect = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'closedDefect'>): boolean =>
   needsBugReport(f) && !!f.closedDefect;
 
+/** New failure (no Jira) classified as an environment issue (service down, network, configuration). */
+export const isEnvironmentIssue = (f: Pick<FailureRecord, 'category' | 'finalAnalysis'>): boolean =>
+  f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'ENVIRONMENT';
+
+/**
+ * New environment issue that did not pass in the Playwright MCP re-run, not reported yet: it can be reported in Jira
+ * (for the team that owns the environment). It does not block the release by itself the way an unreported product bug does.
+ */
+export const canReportEnvironmentIssue = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
+  !f.reportedDefect && isEnvironmentIssue(f) && !passedInPlaywrightMcp(f);
+
+/** "Report bug in Jira" is offered: a reproduced application defect, or an environment issue. */
+export const canReportDefect = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
+  needsBugReport(f) || canReportEnvironmentIssue(f);
+
 /**
  * Only new failures without a Jira defect can be marked as manually verified, and not when the Playwright MCP
  * re-run already passed (counted as passed) or reproduced an application defect (report the bug instead).
+ * Environment issues are not verified by hand either: the Playwright MCP re-run checks them (it passes once the
+ * environment is back), and an environment issue that remains is reported in Jira.
  */
 export const canManuallyVerify = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect'>): boolean =>
-  f.category === 'NEW_NO_JIRA' && !passedInPlaywrightMcp(f) && !needsBugReport(f);
+  f.category === 'NEW_NO_JIRA' && !passedInPlaywrightMcp(f) && !needsBugReport(f) && f.finalAnalysis.classification !== 'ENVIRONMENT';
 
 /** True when a person marked this (new, no Jira) failure as manually verified. */
 export const isManuallyVerified = (f: Pick<FailureRecord, 'category' | 'validation' | 'finalAnalysis' | 'reportedDefect' | 'manualVerification'>): boolean =>
@@ -565,6 +582,8 @@ export interface Assessment {
   decision: ReleaseDecision;
   integrations: IntegrationStatus[];
   audit: AuditInfo;
+  /** Jira ticket created from the "Scripts to Fix Report" (one per assessment). */
+  scriptFixTicket?: ReportedDefect | null;
 }
 
 export interface AssessmentListItem {

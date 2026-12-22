@@ -10,6 +10,7 @@ import { UPLOAD_LIMITS, UploadError, type UploadService } from './uploads/upload
 import { newId } from './util/ids';
 import { HttpError } from '../../contracts/http';
 import { BugReportError, BugReporter } from './pipeline/bugReport';
+import { ScriptFixTicketService } from './pipeline/scriptFixTicket';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
 import { DefectReopener } from './pipeline/reopenDefect';
 import { canAiReview, canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
@@ -99,6 +100,7 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
 export function createApp({ store, adapters, service, policy, uploads, webDist, renderPdf = htmlToPdf, aiAssist }: AppDeps): express.Express {
   const app = express();
   const bugs = new BugReporter(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
+  const fixTickets = new ScriptFixTicketService(store, () => adapters.defects);
   const comments = new JiraCommenter(store, () => adapters.defects);
   const reopener = new DefectReopener(store, () => adapters.defects, (id, change) => service.reevaluate(id, change));
 
@@ -182,7 +184,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     res.type('html').send(renderReportHtml(a));
   });
 
-  /** Script fix report: automation scripts that need fixing (locators, waits, changed functionality …), using earlier runs too. */
+  /** Scripts to Fix Report: automation scripts that need fixing (locators, waits, changed functionality …), using earlier runs too. */
   app.get('/api/assessments/:id/script-fixes', (req, res) => {
     const a = store.getAssessment(req.params.id);
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
@@ -202,6 +204,17 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
     res.type('html').send(renderScriptFixHtml(scriptFixReportFor(store, a)));
   });
+
+  /** Prefilled Jira ticket listing the scripts to fix; reviewed in the dashboard before it is created. */
+  app.get('/api/assessments/:id/script-fixes/ticket-draft', wrap(async (req, res) => {
+    res.json(await fixTickets.draft(req.params.id));
+  }));
+
+  /** Creates the reviewed "Scripts to Fix" ticket in Jira and records its key on the assessment. */
+  app.post('/api/assessments/:id/script-fixes/ticket', wrap(async (req, res) => {
+    const { draft } = BugReportInput.parse(req.body);
+    res.status(201).json(await fixTickets.create(req.params.id, draft));
+  }));
 
   app.post('/api/assessments', wrap(async (req, res) => {
     const { executionId, mcpAttempts } = ExecutionInput.parse(req.body);
@@ -232,7 +245,9 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
           ? 'This test case already passed in the Playwright MCP re-run and is counted as passed'
           : needsBugReport(f)
             ? 'Playwright MCP reproduced this application defect: report the bug in Jira instead of verifying it manually'
-            : 'Only new failures without a Jira defect can be marked as manually verified',
+            : f.finalAnalysis.classification === 'ENVIRONMENT'
+              ? 'Environment issues are checked by the Playwright MCP re-run, not manually: report the environment issue in Jira'
+              : 'Only new failures without a Jira defect can be marked as manually verified',
       });
     }
     const assessment = await service.reevaluate(id, (stored) => {

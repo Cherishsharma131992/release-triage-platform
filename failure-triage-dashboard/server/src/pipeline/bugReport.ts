@@ -1,17 +1,24 @@
 import type { DefectAttachment, DefectTrackerAdapter } from '../../../contracts/adapters';
-import { APP_NAME } from '../../../contracts/domain';
+import { APP_NAME, canReportEnvironmentIssue, passedInPlaywrightMcp } from '../../../contracts/domain';
 import type { Assessment, Attachment, DefectCreateOptions, FailureRecord, JiraPriority, NewDefectDraft, ReleaseImpact, ReportedDefect } from '../../../contracts/domain';
 import type { Store } from '../store/store';
 
-/** A failure can be reported as a new bug when it has no Jira, is an application defect and Playwright MCP reproduced it. */
+/**
+ * A failure can be reported as a new bug when it has no Jira and is either an application defect reproduced by
+ * Playwright MCP, or an environment issue that did not pass in the re-run.
+ */
 export function canReportBug(f: FailureRecord): boolean {
-  return f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && f.validation.status === 'REPRODUCED';
+  return whyNotReportable(f) === null;
 }
 
 export function whyNotReportable(f: FailureRecord): string | null {
   if (f.reportedDefect) return `Already reported as ${f.reportedDefect.key}`;
   if (f.category !== 'NEW_NO_JIRA') return 'Only failures without a matching Jira defect can be reported';
-  if (f.finalAnalysis.classification !== 'APPLICATION_DEFECT') return 'Only failures classified as application defects can be reported';
+  if (canReportEnvironmentIssue(f)) return null;
+  if (f.finalAnalysis.classification === 'ENVIRONMENT' && passedInPlaywrightMcp(f)) {
+    return 'The environment issue did not occur in the Playwright MCP re-run: nothing to report';
+  }
+  if (f.finalAnalysis.classification !== 'APPLICATION_DEFECT') return 'Only application defects and environment issues can be reported';
   if (f.validation.status !== 'REPRODUCED') return 'Only failures reproduced by the Playwright MCP re-run can be reported';
   return null;
 }
@@ -41,9 +48,10 @@ export function evidenceFor(f: FailureRecord): Attachment[] {
 export function buildBugDraft(a: Assessment, f: FailureRecord, options: DefectCreateOptions): NewDefectDraft {
   const ai = f.finalAnalysis;
   const e = a.execution;
+  const env = ai.classification === 'ENVIRONMENT';
   const tc = f.testCase;
   const error = clip(errorHeadline(f.errorMessage), 140);
-  const summary = clip(`${f.testCaseKey ? `[${f.testCaseKey}] ` : ''}${f.testName}${error ? `: ${error}` : ''}`, 250);
+  const summary = clip(`${env ? '[Environment] ' : ''}${f.testCaseKey ? `[${f.testCaseKey}] ` : ''}${f.testName}${error ? `: ${error}` : ''}`, 250);
 
   const steps = tc?.steps.length
     ? tc.steps.map((s) => `- ${s.action}${s.expected ? ` (expected: ${s.expected})` : ''}`)
@@ -87,7 +95,7 @@ export function buildBugDraft(a: Assessment, f: FailureRecord, options: DefectCr
     ...attempts,
     '',
     '## Triage',
-    `- Classification: application defect (confidence ${Math.round(ai.confidence * 100)}%, ${ai.analyzedBy.provider}/${ai.analyzedBy.model})`,
+    `- Classification: ${env ? 'environment issue' : 'application defect'} (confidence ${Math.round(ai.confidence * 100)}%, ${ai.analyzedBy.provider}/${ai.analyzedBy.model})`,
     `- Release impact: ${f.releaseImpact.toLowerCase()}`,
     `- Recurrence: ${f.recurrence.replace(/_/g, ' ').toLowerCase()}`,
     `- Failure fingerprint: ${f.fingerprint.fingerprint}`,
@@ -105,7 +113,8 @@ export function buildBugDraft(a: Assessment, f: FailureRecord, options: DefectCr
     description,
     priority: options.fields.priority ? (options.priorities.includes(priority) ? priority : options.priorities[0] ?? null) : null,
     // The test case key label links later failures of this test to the bug (Jira correlation).
-    labels: options.fields.labels ? [...(f.testCaseKey ? [f.testCaseKey] : []), 'release-triage', 'automation-failure'] : [],
+    // "environment" makes later runs that match this issue count as environment issues, not product defects.
+    labels: options.fields.labels ? [...(f.testCaseKey ? [f.testCaseKey] : []), 'release-triage', 'automation-failure', ...(env ? ['environment'] : [])] : [],
     components: options.fields.components && f.component ? [f.component] : [],
     affectsVersions: options.fields.affectsVersions && e.release ? [e.release] : [],
   };
