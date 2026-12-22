@@ -40,6 +40,29 @@ export function sameUnmetExpectation(rerunError: string | null, originalError: s
   return values.length > 0 && values.every((v) => original.has(v));
 }
 
+/** Kinds of infrastructure failure, as Node / API clients and browsers word them. */
+const INFRA_KINDS: Array<[kind: string, pattern: RegExp]> = [
+  ['connection refused', /ECONNREFUSED|ERR_CONNECTION_REFUSED|connection refused/i],
+  ['connection reset', /ECONNRESET|ERR_CONNECTION_RESET|socket hang up|ERR_EMPTY_RESPONSE/i],
+  ['host not found', /ENOTFOUND|EAI_AGAIN|ERR_NAME_NOT_RESOLVED/i],
+  ['connection timed out', /ETIMEDOUT|ERR_CONNECTION_TIMED_OUT|ERR_TIMED_OUT/i],
+  ['gateway error', /\b50[234]\b|Bad Gateway|Service Unavailable|Gateway Timeout/i],
+];
+const infraKind = (s: string | null) => INFRA_KINDS.find(([, re]) => re.test(s ?? ''))?.[0] ?? null;
+const hostPort = (s: string | null) => /\b((?:\d{1,3}\.){3}\d{1,3}|localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):(\d{2,5})\b/i.exec(s ?? '')?.slice(1, 3).join(':').toLowerCase() ?? null;
+
+/**
+ * True when the re-run hit the same kind of infrastructure failure as the original run (e.g. "connect ECONNREFUSED
+ * 127.0.0.1:4199" from the API client vs. "net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4199/health" from the
+ * browser), and on the same host:port when both name one. The wording differs, so text similarity alone misses it.
+ */
+export function sameInfrastructureFailure(rerunError: string | null, originalError: string | null): boolean {
+  const kind = infraKind(originalError);
+  if (!kind || infraKind(rerunError) !== kind) return false;
+  const a = hostPort(rerunError), b = hostPort(originalError);
+  return !a || !b || a === b;
+}
+
 /**
  * Re-executes an approved test case through Playwright MCP and compares each attempt with the
  * original failure. All attempts are run (no early exit) so intermittency can be detected.
@@ -68,7 +91,9 @@ export async function revalidate(
         const fp = computeFingerprint(target.testCase.key, run.errorMessage, run.stackTrace);
         signature = fp.signature;
         similarity = fp.signature === target.originalSignature ? 1 : round(textSimilarity(fp.normalizedMessage, original.normalizedMessage));
-        if (sameUnmetExpectation(run.errorMessage, target.errorMessage)) similarity = Math.max(similarity, 0.9);
+        if (sameUnmetExpectation(run.errorMessage, target.errorMessage) || sameInfrastructureFailure(run.errorMessage, target.errorMessage)) {
+          similarity = Math.max(similarity, 0.9);
+        }
       }
       attempts.push({ attempt: i, status: run.status, durationMs: run.durationMs, errorMessage: run.errorMessage, signature, similarityToOriginal: similarity, attachments: run.attachments, executedAt });
     } catch (err) {

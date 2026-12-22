@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RevalidationAdapter, RevalidationRun } from '../../contracts/adapters';
-import { revalidate, sameUnmetExpectation } from '../src/pipeline/revalidation';
+import { revalidate, sameInfrastructureFailure, sameUnmetExpectation } from '../src/pipeline/revalidation';
 import type { TestCase } from '../../contracts/domain';
 
 const ORIGINAL = 'Error: expect(locator).toHaveText(expected) failed\n\nLocator: locator(\'#vat\')\nExpected: "€76.00"\nReceived: "€40.00"';
@@ -53,5 +53,28 @@ describe('revalidate', () => {
   it('requires every quoted value to appear in the original', () => {
     expect(sameUnmetExpectation('Expected "€76.00" and "€476.00"', ORIGINAL)).toBe(false);
     expect(sameUnmetExpectation('no quotes here', ORIGINAL)).toBe(false);
+  });
+});
+
+describe('same infrastructure failure, worded differently', () => {
+  const API = 'Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:4199\nCall log:\n  - → GET http://127.0.0.1:4199/health';
+  const BROWSER = 'Step 1 (Navigate to http://127.0.0.1:4199/health) failed: Error: browserBackend.callTool: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4199/health';
+
+  it('matches the API client and browser wording of the same outage', () => {
+    expect(sameInfrastructureFailure(BROWSER, API)).toBe(true);
+    expect(sameInfrastructureFailure('getaddrinfo ENOTFOUND inventory.internal', 'net::ERR_NAME_NOT_RESOLVED at https://inventory.internal/')).toBe(true);
+  });
+
+  it('does not match another kind of failure or another host', () => {
+    expect(sameInfrastructureFailure('net::ERR_NAME_NOT_RESOLVED at http://127.0.0.1:4199/', API)).toBe(false);
+    expect(sameInfrastructureFailure('net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5000/', API)).toBe(false);
+    expect(sameInfrastructureFailure('Step 2 (Expected: "ok" is visible) failed: TimeoutError', API)).toBe(false);
+    expect(sameInfrastructureFailure(BROWSER, ORIGINAL)).toBe(false);
+  });
+
+  it('counts the outage on re-run as a reproduction', async () => {
+    const r = await revalidate(adapter([{ errorMessage: BROWSER }]), { ...target, errorMessage: API }, opts);
+    expect(r.status).toBe('REPRODUCED');
+    expect(r.attempts[0].similarityToOriginal).toBe(0.9);
   });
 });

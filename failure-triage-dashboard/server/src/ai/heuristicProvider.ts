@@ -208,10 +208,19 @@ export class HeuristicProvider implements AIProvider {
         if (c === 'TIMING_SYNC' || c === 'FLAKY') return keep(0.72, 'Not reproduced on re-execution: consistent with a timing/flaky failure.');
         return keep(initial.confidence * 0.7, 'Not reproduced on re-execution; original classification retained with reduced confidence.');
       case 'DIFFERENT_FAILURE':
+        if (c === 'TEST_DATA') {
+          return keep(
+            Math.min(initial.confidence, 0.6),
+            'Re-execution with the same test data also failed (with a different message) and did not pass: consistent with the missing or conflicting test data.',
+          );
+        }
         return this.build('INCONCLUSIVE', 0.4, [...reasoning, 'Re-execution failed with a different signature than the original run.'], initial.signals);
       case 'INCONCLUSIVE':
       default:
         if (c === 'ENVIRONMENT') return keep(initial.confidence * 0.8, 'Re-execution could not be completed.');
+        if (c === 'TEST_DATA') {
+          return keep(initial.confidence * 0.8, 'Re-execution could not be completed; the original error names the missing or conflicting test data, so the classification stands.');
+        }
         return this.build(
           'INCONCLUSIVE',
           0.4,

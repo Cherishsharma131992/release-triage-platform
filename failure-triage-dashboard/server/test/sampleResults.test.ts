@@ -12,7 +12,7 @@ describe.each([
   { zip: 'go.zip', build: 'sample-go', tests: 10, failed: 0 },
   { zip: 'no-go.zip', build: 'sample-no-go', tests: 10, failed: 2 },
   { zip: 'hold.zip', build: 'sample-hold', tests: 10, failed: 1 },
-  { zip: 'selected.zip', build: 'sample-selected', tests: 5, failed: 5 },
+  { zip: 'selected.zip', build: 'sample-selected', tests: 6, failed: 6 },
 ])('sample $zip', ({ zip, build, tests, failed }) => {
   it('is accepted by the upload', async () => {
     const app = createApp({ ...testContext(), webDist: undefined });
