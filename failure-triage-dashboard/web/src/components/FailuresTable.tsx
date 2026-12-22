@@ -4,6 +4,7 @@ import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 import { ScriptFixDialog } from './ScriptFixDialog';
 import { WaiverForm } from './DefectsPanel';
+import { Collapsible } from './Collapsible';
 
 const matches = (f: FailureRecord, filter: FailureFilter) => {
   const c = f.finalAnalysis.classification;
@@ -207,8 +208,10 @@ const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: 
 
 const PAGE_SIZES = [10, 25, 50];
 
-export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged, aiEnabled = false, onAiReview }: {
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged, aiEnabled = false, onAiReview, open, onToggle }: {
   a: Assessment;
+  open: boolean;
+  onToggle: () => void;
   filter: FailureFilter;
   onFilter: (f: FailureFilter) => void;
   onOpen: (f: FailureRecord) => void;
@@ -259,19 +262,27 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   // Back to the first page when the filters, page size or assessment change.
   useEffect(() => setPage(0), [filter, review, pageSize, a.id]);
 
+  const allPending = a.failures.filter((f) => reviewState(f) === 'PENDING').length;
+  const summary = `${a.failures.length} ${a.failures.length === 1 ? 'failure' : 'failures'} · ${allPending ? `${REVIEW_BADGE.PENDING.icon} ${allPending} review pending` : 'all reviewed'}`;
+
   return (
-    <section className="card">
-      <div className="card-head">
-        <h3>Failures ({rows.length}{rows.length !== a.failures.length ? ` of ${a.failures.length}` : ''})</h3>
-        <div className="card-actions">
+    <>
+    <Collapsible
+      id="failures"
+      title={`Failures (${rows.length}${rows.length !== a.failures.length ? ` of ${a.failures.length}` : ''})`}
+      summary={summary}
+      open={open}
+      onToggle={onToggle}
+      actions={
+        <>
           {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
           <button className="btn small" onClick={() => setFixReport(true)} data-testid="script-fix-open"
             title="Automation scripts that need fixing (locators, waits, changed functionality, test data …), using earlier runs too">
             Scripts to Fix Report
           </button>
-        </div>
-      </div>
-      {fixReport && <ScriptFixDialog a={a} onClose={() => setFixReport(false)} onChanged={onChanged} />}
+        </>
+      }
+    >
       <div className="row-filters" role="group" aria-label="Filter by review" data-testid="review-filters">
         <button
           className={`chip ${review === 'ALL' ? 'active' : ''}`}
@@ -378,6 +389,8 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
           <WaiverForm a={a} d={d} onClose={() => setWaiving(null)} onSaved={(updated) => { setWaiving(null); if (updated) onChanged(updated); }} />
         ) : null;
       })()}
-    </section>
+    </Collapsible>
+    {fixReport && <ScriptFixDialog a={a} onClose={() => setFixReport(false)} onChanged={onChanged} />}
+    </>
   );
 }

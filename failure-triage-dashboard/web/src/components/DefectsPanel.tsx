@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { api, ApiError, pretty, type Assessment, type DefectSummary } from '../api';
+import { Collapsible } from './Collapsible';
 
 /** Same minimum as the server (WAIVER_MIN_JUSTIFICATION). */
 const MIN_JUSTIFICATION = 10;
 
-export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdded: (updated?: Assessment) => void }) {
+export function DefectsPanel({ a, onWaiverAdded, open, onToggle }: { a: Assessment; onWaiverAdded: (updated?: Assessment) => void; open: boolean; onToggle: () => void }) {
   const [target, setTarget] = useState<DefectSummary | null>(null);
+  const openDefects = a.defects.filter((d) => d.issue.statusCategory !== 'Done');
+  const waived = openDefects.filter((d) => d.waiver).length;
+  const summary = a.defects.length
+    ? `${a.defects.length} Jira ${a.defects.length === 1 ? 'defect' : 'defects'} · ${openDefects.length} open · ${waived} waived`
+    : 'No Jira defects';
   return (
-    <section className="card">
-      <h3>Defect information</h3>
+    <Collapsible id="defects" title="Defect information" summary={summary} open={open} onToggle={onToggle}>
       {a.defects.length === 0 ? (
         <p className="muted">No Jira defects associated with this execution.</p>
       ) : (
@@ -51,7 +56,7 @@ export function DefectsPanel({ a, onWaiverAdded }: { a: Assessment; onWaiverAdde
         </table>
       )}
       {target && <WaiverForm a={a} d={target} onClose={() => setTarget(null)} onSaved={(updated) => { setTarget(null); onWaiverAdded(updated); }} />}
-    </section>
+    </Collapsible>
   );
 }
 

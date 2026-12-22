@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Assessment, FailureRecord } from '../api';
 import { bugVerifiedByPlaywrightMcp, displayCategory } from '../../../contracts/domain';
+import { Collapsible } from './Collapsible';
 
 const id = (f: FailureRecord) => f.testCaseKey ?? f.testName;
 
@@ -44,7 +45,7 @@ function Ids({ items, tone, why, jiraLinks }: { items: FailureRecord[]; tone?: s
   );
 }
 
-export function ValidationPanel({ a }: { a: Assessment }) {
+export function ValidationPanel({ a, open, onToggle }: { a: Assessment; open: boolean; onToggle: () => void }) {
   const executed = a.failures.filter((f) => f.validation.attempts.length > 0);
   const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
   // Reproduced application defects are confirmed bugs (report them in Jira), so they don't need human validation.
@@ -62,9 +63,9 @@ export function ValidationPanel({ a }: { a: Assessment }) {
     ['Bug verified by Playwright MCP', <><b>{bugVerified.length}</b> <Ids items={bugVerified} tone="bug" why={(f) => f.validation.summary} /></>],
     ['Test cases still failing and need human validation', <><b>{stillFailing.length}</b> <Ids items={stillFailing} tone="bad" /></>],
   ];
+  const summary = `${executed.length} re-run · ${passed.length} passed · ${stillFailing.length} need human validation`;
   return (
-    <section className="card">
-      <h3>Playwright MCP validation</h3>
+    <Collapsible id="validation" title="Playwright MCP validation" summary={summary} open={open} onToggle={onToggle}>
       <table className="mcp-summary">
         <tbody>
           {rows.map(([label, value]) => (
@@ -75,6 +76,6 @@ export function ValidationPanel({ a }: { a: Assessment }) {
           ))}
         </tbody>
       </table>
-    </section>
+    </Collapsible>
   );
 }

@@ -32,7 +32,14 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .impact-BLOCKING{background:#dc2626;color:#fff}.impact-HIGH{background:#fee2e2;color:#991b1b}.impact-MEDIUM{background:#fef3c7;color:#92400e}.impact-LOW{background:#e2e8f0}
 .cls-APPLICATION_DEFECT{background:#fee2e2;color:#991b1b}.cls-AUTOMATION_SCRIPT,.cls-FLAKY,.cls-TIMING_SYNC{background:#fef3c7;color:#92400e}.cls-ENVIRONMENT{background:#ede9fe;color:#5b21b6}.cls-TEST_DATA{background:#ccfbf1;color:#115e59}
 .cat-KNOWN_OPEN_DEFECT{background:#dbeafe;color:#1e40af}
-.classgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}@media(max-width:1200px){.classgrid{grid-template-columns:repeat(4,1fr)}}
+/* Failure classification: known open defects | new failures without Jira, with its five kinds underneath */
+.classtop{display:grid;grid-template-columns:minmax(180px,1fr) 4fr;gap:12px;align-items:start}@media(max-width:900px){.classtop{grid-template-columns:1fr}}
+.classnew{display:flex;flex-direction:column;gap:10px}
+.classnew-head{display:flex;gap:10px;align-items:stretch}.classnew-head .classcard{flex:1}
+.classnew-toggle{align-self:center;white-space:nowrap}.classnew-toggle .chevron,.collapsible-toggle .chevron{display:inline-block;transition:transform .15s}
+.classnew.expanded .classnew-toggle .chevron{transform:rotate(90deg)}
+.classkinds{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:10px 0 2px 14px;border-left:3px solid #cbd5e1;margin-left:10px}@media(max-width:1200px){.classkinds{grid-template-columns:repeat(3,1fr)}}
+.classcard.sub .classval{font-size:20px}
 .classcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid var(--line);border-top:4px solid;border-radius:8px;background:#fff;padding:10px;cursor:pointer;text-align:left;font:inherit}
 .classcard.active{box-shadow:0 0 0 2px var(--blue)}.classval{font-size:24px;font-weight:700}.classlabel{font-size:12px;color:var(--muted)}
 .tone-blue{border-top-color:var(--blue)}.tone-slate{border-top-color:#475569}.tone-red{border-top-color:var(--bad)}.tone-amber{border-top-color:var(--warn)}.tone-purple{border-top-color:#7c3aed}.tone-teal{border-top-color:#0d9488}.tone-gray{border-top-color:#94a3b8}
@@ -157,3 +164,16 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .fix-err{font-size:11px;background:#f8fafc;border-left:3px solid #b91c1c;padding:3px 8px;margin:4px 0;white-space:pre-wrap;word-break:break-word}
 .modal.script-fix{overflow-y:auto}.modal.script-fix .modal-actions{position:sticky;bottom:-20px;background:#fff;padding:10px 0;margin-bottom:-10px;border-top:1px solid var(--line)}
 .fix-ticket{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;padding:6px 10px;margin:0 0 8px}
+/* Collapsible dashboard sections */
+.grid.two{align-items:start}
+.collapsible-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.card .collapsible-head h3{margin:0}
+.collapsible-toggle{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.collapsible-toggle:hover span:last-child{color:var(--blue)}
+.collapsible-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:4px}
+.collapsible-toggle .chevron{color:var(--muted);font-size:12px;width:12px}
+.collapsible.open .collapsible-toggle .chevron{transform:rotate(90deg)}
+.collapsible-summary{font-size:12px;color:var(--muted)}
+.collapsible-head .card-actions{margin-left:auto}
+.collapsible-body{margin-top:14px}
+.card.collapsible:not(.open){padding-top:14px;padding-bottom:14px}

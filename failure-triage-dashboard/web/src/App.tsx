@@ -6,6 +6,7 @@ import { ClassificationPanel, type FailureFilter } from './components/Classifica
 import { ValidationPanel } from './components/ValidationPanel';
 import { DefectsPanel } from './components/DefectsPanel';
 import { FailuresTable } from './components/FailuresTable';
+import type { SectionId } from './components/Collapsible';
 import { FailureDrawer } from './components/FailureDrawer';
 import { UploadPanel } from './components/UploadPanel';
 import { BugReportDialog } from './components/BugReportDialog';
@@ -53,6 +54,19 @@ export function App() {
     if (!selectedId) return;
     api.getAssessment(selectedId).then(setAssessment).catch((e) => setError(e.message));
   }, [selectedId]);
+
+  // Dashboard sections start collapsed, and collapse again when another assessment is opened.
+  const [openSections, setOpenSections] = useState<Partial<Record<SectionId, boolean>>>({});
+  useEffect(() => setOpenSections({}), [selectedId]);
+  const section = (id: SectionId) => ({
+    open: !!openSections[id],
+    onToggle: () => setOpenSections((s) => ({ ...s, [id]: !s[id] })),
+  });
+  // Picking a category in Failure classification opens Failures, where the matching rows are listed.
+  const filterFailures = (f: FailureFilter) => {
+    setFilter(f);
+    if (f !== 'ALL') setOpenSections((s) => ({ ...s, failures: true }));
+  };
 
   const rerun = async () => {
     if (!assessment) return;
@@ -145,13 +159,13 @@ export function App() {
         <main>
           <DecisionBanner a={assessment} />
           <div className="grid two">
-            <HealthPanel a={assessment} />
-            <ValidationPanel a={assessment} />
+            <HealthPanel a={assessment} {...section('health')} />
+            <ValidationPanel a={assessment} {...section('validation')} />
           </div>
-          <ClassificationPanel a={assessment} filter={filter} onFilter={setFilter} />
-          <FailuresTable a={assessment} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} onChanged={showUpdated} aiEnabled={!!aiStatus?.enabled} onAiReview={setAiReviewing} />
+          <ClassificationPanel a={assessment} filter={filter} onFilter={filterFailures} {...section('classification')} />
+          <FailuresTable a={assessment} {...section('failures')} filter={filter} onFilter={setFilter} onOpen={setDrill} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} onChanged={showUpdated} aiEnabled={!!aiStatus?.enabled} onAiReview={setAiReviewing} />
           {/* The mandatory release criteria still decide the release (server side); they are not shown on the dashboard. */}
-          <DefectsPanel a={assessment} onWaiverAdded={showUpdated} />
+          <DefectsPanel a={assessment} onWaiverAdded={showUpdated} {...section('defects')} />
         </main>
       )}
       {drill && assessment && <FailureDrawer a={assessment} onChanged={showUpdated} f={drill} onClose={() => setDrill(null)} onReport={setReporting} onReopen={setReopening} onComment={setCommenting} />}
