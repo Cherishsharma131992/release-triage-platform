@@ -112,7 +112,7 @@ export function scriptLocation(stack: string | null, fallbackPath: string | null
     const m = /^at (?:(.+?) \()?(.+?):(\d+):\d+\)?$/.exec(l);
     if (!m) continue;
     const file = m[2].replace(/\\/g, '/');
-    const rel = /(?:^|\/)((?:tests?|e2e|specs?|src|pages|page-objects)\/.*)$/.exec(file)?.[1] ?? file.split('/').pop()!;
+    const rel = /(?:^|\/)((?:automation-scripts|tests?|e2e|specs?|src|pages|page-objects)\/.*)$/.exec(file)?.[1] ?? file.split('/').pop()!;
     return { location: `${rel}:${m[3]}`, method: m[1] ?? null };
   }
   return { location: fallbackPath, method: null };

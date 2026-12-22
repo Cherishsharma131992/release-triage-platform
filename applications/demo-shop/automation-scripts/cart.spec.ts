@@ -13,3 +13,13 @@ test('Empty cart shows empty state', async ({ page }) => {
   await page.goto('/cart');
   await expect(page.getByText('Your cart is empty')).toBeVisible();
 });
+
+// Deliberately broken locator (demo of a script fix for the triage dashboard): /to cart/ matches all four
+// "Add … to cart" buttons, so Playwright fails with a strict mode violation. The fix:
+// page.getByRole('button', { name: 'Add Office Chair to cart' }).
+test('Add Office Chair to the cart', async ({ page }) => {
+  await zephyr('DEMO-T46', 'automation-scripts/cart.spec.ts');
+  await page.goto('/products');
+  await page.getByRole('button', { name: /to cart/ }).click();
+  await expect(page.getByRole('status')).toHaveText('Added to cart');
+});
