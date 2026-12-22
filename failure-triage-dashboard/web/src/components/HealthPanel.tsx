@@ -1,13 +1,16 @@
 import type { Assessment, ReleaseHealth } from '../api';
 import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
+import { Collapsible } from './Collapsible';
 
-export function HealthPanel({ a }: { a: Assessment }) {
+export function HealthPanel({ a, open, onToggle }: { a: Assessment; open: boolean; onToggle: () => void }) {
   const after = healthAfterRevalidation(a);
   const usesAfter = policyUsesAfterRerun(a);
   const used = ' · used by release policy';
+  // The figures the release policy uses.
+  const h = usesAfter ? after.health : a.health;
+  const summary = `${h.passRate}% pass rate${usesAfter ? ' after Playwright MCP' : ''} · ${h.failed + h.broken} of ${h.total} failed`;
   return (
-    <section className="card">
-      <h3>Release health</h3>
+    <Collapsible id="health" title="Release health" summary={summary} open={open} onToggle={onToggle}>
       <HealthBlock title={`Automation run (before Playwright MCP)${usesAfter ? '' : used}`} h={a.health} testId="health-before" />
       <HealthBlock title={`After Playwright MCP re-runs${usesAfter ? used : ''}`} h={after.health} testId="health-after" />
       <p className="muted small">
@@ -20,7 +23,7 @@ export function HealthPanel({ a }: { a: Assessment }) {
           </span>
         ))}
       </div>
-    </section>
+    </Collapsible>
   );
 }
 
