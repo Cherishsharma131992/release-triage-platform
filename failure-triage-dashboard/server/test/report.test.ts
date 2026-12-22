@@ -83,6 +83,19 @@ describe('PDF report', () => {
     expect(count('Passed on Playwright MCP re-run') + count('Bug verified by Playwright MCP') + count('Still failing, need human validation')).toBe(executed);
   });
 
+  it('leaves Playwright MCP validation rows with a count of 0 out of the table', async () => {
+    const { a } = await setup();
+    const html = renderReportHtml(a);
+    // No test case in rc.3 is "not approved for revalidation": its row is left out.
+    expect(a.failures.some((f) => f.validation.status === 'NOT_ELIGIBLE')).toBe(false);
+    expect(html).not.toContain('not approved for Playwright revalidation');
+    expect(html).toContain('<th>Bug verified by Playwright MCP</th>');
+    // No failures at all: no table, a short note instead.
+    const empty = renderReportHtml({ ...a, failures: [] });
+    expect(empty).not.toContain('<th>Total failures in Allure report</th>');
+    expect(empty).toContain('No failures in this run: nothing for Playwright MCP to validate.');
+  });
+
   it('counts "new with Jira" failures of older assessments as known open defects', async () => {
     const { a } = await setup();
     const known = a.categoryCounts.knownOpenDefects;

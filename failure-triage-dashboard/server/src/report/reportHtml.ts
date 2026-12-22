@@ -12,6 +12,7 @@ const when = (iso: string) => new Date(iso).toISOString().replace('T', ' ').slic
 const list = (items: string[], empty = 'None') => (items.length ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="muted">${empty}</p>`);
 const link = (url: string | null | undefined, text: string) => (url ? `<a href="${esc(url)}">${esc(text)}</a>` : esc(text));
 const usesAI = (provider: string) => provider !== 'builtin';
+const TOTAL_FAILURES = 'Total failures in Allure report';
 
 function healthRow(label: string, h: ReleaseHealth): string {
   return `<tr><th>${esc(label)}</th><td>${h.total}</td><td class="good">${h.passed}</td><td class="bad">${h.failed}</td><td class="warn">${h.broken}</td><td>${h.skipped}</td><td><b>${h.passRate}%</b></td></tr>`;
@@ -63,6 +64,16 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   const stillFailing = rerun.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
   const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
   const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
+  // Playwright MCP validation rows; those with a count of 0 are left out (as on the dashboard).
+  const mcpRows = ([
+    [TOTAL_FAILURES, a.failures],
+    ['Test case IDs of known open defects', knownOpen],
+    ['Test case IDs and count of not approved for Playwright revalidation', notApproved],
+    ['Test case IDs and count of executed scenarios in Playwright MCP', rerun],
+    ['Passed on Playwright MCP re-run', passedOnRerun],
+    ['Bug verified by Playwright MCP', bugVerified],
+    ['Still failing, need human validation', stillFailing],
+  ] as Array<[string, FailureRecord[]]>).filter(([, items]) => items.length > 0);
   const ids = (fs: FailureRecord[]) => (fs.length ? fs.map((f) => esc(f.testCaseKey ?? f.testName)).join(', ') : '<span class="muted">None</span>');
   const c = a.categoryCounts;
   const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -161,15 +172,11 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   <div class="cols keep" style="grid-template-columns: 1.3fr 1fr">
     <div>
       <h2>Playwright MCP validation</h2>
-      <table class="kv"><tbody>
-        <tr><th>Total failures in Allure report</th><td><b>${a.failures.length}</b></td></tr>
-        <tr><th>Test case IDs of known open defects</th><td><b>${knownOpen.length}</b> <span class="small">${ids(knownOpen)}</span></td></tr>
-        <tr><th>Test case IDs and count of not approved for Playwright revalidation</th><td><b>${notApproved.length}</b> <span class="small">${ids(notApproved)}</span></td></tr>
-        <tr><th>Test case IDs and count of executed scenarios in Playwright MCP</th><td><b>${rerun.length}</b> <span class="small">${ids(rerun)}</span></td></tr>
-        <tr><th>Passed on Playwright MCP re-run</th><td><b>${passedOnRerun.length}</b> <span class="small">${ids(passedOnRerun)}</span></td></tr>
-        <tr><th>Bug verified by Playwright MCP</th><td><b>${bugVerified.length}</b> <span class="small">${ids(bugVerified)}</span></td></tr>
-        <tr><th>Still failing, need human validation</th><td><b>${stillFailing.length}</b> <span class="small">${ids(stillFailing)}</span></td></tr>
-      </tbody></table>
+      ${mcpRows.length
+        ? `<table class="kv"><tbody>
+        ${mcpRows.map(([label, items]) => `<tr><th>${label}</th><td><b>${items.length}</b>${label === TOTAL_FAILURES ? '' : ` <span class="small">${ids(items)}</span>`}</td></tr>`).join('\n        ')}
+      </tbody></table>`
+        : '<p class="muted small">No failures in this run: nothing for Playwright MCP to validate.</p>'}
     </div>
     <div>
       <h2>Failure classification</h2>
