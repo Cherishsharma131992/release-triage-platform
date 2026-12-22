@@ -1,6 +1,6 @@
 # Demo shop: automated test cases
 
-44 automated Playwright test cases. Each test is linked to its test case with `zephyr('DEMO-T…')` in the spec;
+45 automated Playwright test cases. Each test is linked to its test case with `zephyr('DEMO-T…')` in the spec;
 `test-case-management/testrail/mapping/testrail-key-map.json` maps the DEMO-T keys to TestRail ids.
 
 "Expected result" assumes the demo shop runs with the injected `vat` and `search` bugs
@@ -14,14 +14,14 @@ From the repo root:
 | Command | What runs |
 |---|---|
 | `npm.cmd run e2e:tests -- C54,C56,C57` | exactly these test cases (TestRail ids or DEMO-T keys), then the dashboard |
-| `npm.cmd run e2e:random -- -Pool all` | a random 5–8 of all 44, then the dashboard (`-Min`/`-Max` change the count; `-Pool regression`, `go`, `no-go` or `hold` narrows it) |
+| `npm.cmd run e2e:random -- -Pool all` | a random 5–8 of all 45, then the dashboard (`-Min`/`-Max` change the count; `-Pool regression`, `go`, `no-go` or `hold` narrows it) |
 | `npm.cmd run demo:live` | the 14 regression tests, then the dashboard |
 | `npm.cmd run demo:go` / `demo:no-go` / `demo:hold` | one release-decision suite, then the dashboard |
-| `npm.cmd run e2e:all` | all 44 with Playwright only (needs a shop on port 4100) |
+| `npm.cmd run e2e:all` | all 45 with Playwright only (needs a shop on port 4100) |
 
 "Then the dashboard" means: failures are triaged, re-run through Playwright MCP, and the dashboard opens with GO / NO-GO / HOLD.
 
-## Regression (14): `automation-scripts/*.spec.ts`
+## Regression (15): `automation-scripts/*.spec.ts`
 
 | TestRail | Key | Test case | Spec | Expected result |
 |---|---|---|---|---|
@@ -39,6 +39,7 @@ From the repo root:
 | C57 | DEMO-T12 | Loyalty customer can sign in | auth | **fails**: test data missing (fails again on MCP re-run) |
 | C58 | DEMO-T13 | Home page loads | home | passes |
 | C59 | DEMO-T14 | Empty cart shows empty state | cart | passes |
+| C91 | DEMO-T46 | Add Office Chair to the cart | cart | **fails**: script bug, the locator `/to cart/` matches all four "Add … to cart" buttons (strict mode violation). **Passes on MCP re-run** (the test case steps click the right button); listed under Locator issues in the Script fix report |
 
 ## GO suite (10): `automation-scripts/suites/go/release-smoke.spec.ts`
 

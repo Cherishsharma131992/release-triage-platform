@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { Assessment } from '../../contracts/domain';
-import { scriptFixCategory, type ScriptFixReport } from '../../contracts/scriptFixes';
+import { scriptFixCategory, scriptLocation, type ScriptFixReport } from '../../contracts/scriptFixes';
 import { createApp } from '../src/app';
 import { renderScriptFixHtml, scriptFixReportFor } from '../src/report/scriptFixReport';
 import type { HistoryRecord } from '../src/store/store';
@@ -33,6 +33,11 @@ describe('script fix category', () => {
     expect(scriptFixCategory('AUTOMATION_SCRIPT', 'Error: expect(locator).toHaveText(expected)\nExpected: "Save"\nReceived: "Save changes"').category).toBe('FUNCTIONALITY_CHANGE');
     expect(scriptFixCategory('TEST_DATA', 'duplicate key value violates unique constraint').category).toBe('TEST_DATA');
     expect(scriptFixCategory('FLAKY', 'Error: expect(received).toBe(expected)').category).toBe('FLAKY');
+  });
+
+  it('takes the script path from the first stack frame of the test project', () => {
+    const stack = '    at D:\\work\\demo-shop\\automation-scripts\\cart.spec.ts:22:55\n    at /x/node_modules/@playwright/test/lib/worker.js:1:1';
+    expect(scriptLocation(stack, null)).toEqual({ location: 'automation-scripts/cart.spec.ts:22', method: null });
   });
 });
 
