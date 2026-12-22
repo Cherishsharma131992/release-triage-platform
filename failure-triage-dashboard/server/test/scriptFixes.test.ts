@@ -41,7 +41,7 @@ describe('script fix category', () => {
   });
 });
 
-describe('script fix report', () => {
+describe('Scripts to Fix Report', () => {
   it('lists the demo run\'s automation failures by fix category, with script location and earlier runs', async () => {
     const { ctx, a } = await setup();
     const r = scriptFixReportFor(ctx.store, a);

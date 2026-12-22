@@ -1,7 +1,7 @@
 import { isManuallyVerified, type Assessment, type FailureClassification, type FailureRecord } from './domain';
 
 /**
- * "Script fix report": which automation scripts need fixing, grouped by the kind of fix, with suggested changes.
+ * "Scripts to Fix Report": which automation scripts need fixing, grouped by the kind of fix, with suggested changes.
  * Built from this run's failures and the failure history of earlier runs. Deterministic: no AI involved, except that an
  * existing "Validate using AI" review of a failure is shown as extra advice.
  */

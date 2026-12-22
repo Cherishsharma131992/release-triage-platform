@@ -60,7 +60,7 @@ The same outage worded differently counts as "fails the same way": for example `
 |---|---|
 | Genuine defect | Application defect, no Jira bug, not yet manually verified |
 | Automation / flaky / timing | Automation script + Timing / sync + Flaky |
-| Environment issue | Environment |
+| Environment issue | Environment. Not verified by hand: the Playwright MCP re-run checks it (passes once the environment is back). If it is still failing, "Report bug in Jira" raises it for the team that owns the environment (label `environment`) |
 | Test data issue | Test data |
 | Inconclusive | Inconclusive |
 
@@ -95,7 +95,8 @@ The rules are fixed keyword patterns. That makes every result easy to explain, b
 5. **Report.** The dashboard and the PDF report show the decision, the explanation and the failures table.
 6. **Review.**
    - Rows that need action are marked **⏳ Review pending**.
-   - Taking an action marks the row **✓ Reviewed**. The actions are: report or reopen a bug, add a Jira comment, waiver Yes / No, verify by hand, or "Validate using AI" (advice only).
+   - Taking an action marks the row **✓ Reviewed**. The actions are: report or reopen a bug (environment issues included), add a Jira comment, waiver Yes / No, verify by hand (not for environment issues), or "Validate using AI" (advice only).
+   - **Scripts to Fix Report** lists the automation scripts to fix (locators, waits, changed functionality, script errors, test data, flaky), from this run and earlier runs. It downloads as PDF, and **Create Jira ticket** raises one ticket with every script and its suggested fix (label `automation-script-fix`; such tickets are never matched to failures as their defect).
    - Bugs, reopens and comments are written to Jira Cloud.
    - Every action re-applies the policy straight away, without re-running the tests.
 

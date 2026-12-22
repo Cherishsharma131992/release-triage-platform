@@ -148,7 +148,7 @@ export class Store implements ArtifactSink {
     ).map((r) => this.mapHistory(r));
   }
 
-  /** Failures of other executions that ran no later than `executedAt` (script fix report). */
+  /** Failures of other executions that ran no later than `executedAt` (Scripts to Fix Report). */
   historyBefore(executedAt: string, excludeExecutionId: string): HistoryRecord[] {
     return (
       this.db

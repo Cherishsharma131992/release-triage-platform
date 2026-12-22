@@ -39,7 +39,7 @@ From the repo root:
 | C57 | DEMO-T12 | Loyalty customer can sign in | auth | **fails**: test data missing (fails again on MCP re-run) |
 | C58 | DEMO-T13 | Home page loads | home | passes |
 | C59 | DEMO-T14 | Empty cart shows empty state | cart | passes |
-| C91 | DEMO-T46 | Add Office Chair to the cart | cart | **fails**: script bug, the locator `/to cart/` matches all four "Add … to cart" buttons (strict mode violation). **Passes on MCP re-run** (the test case steps click the right button); listed under Locator issues in the Script fix report |
+| C91 | DEMO-T46 | Add Office Chair to the cart | cart | **fails**: script bug, the locator `/to cart/` matches all four "Add … to cart" buttons (strict mode violation). **Passes on MCP re-run** (the test case steps click the right button); listed under Locator issues in the Scripts to Fix Report |
 
 ## GO suite (10): `automation-scripts/suites/go/release-smoke.spec.ts`
 

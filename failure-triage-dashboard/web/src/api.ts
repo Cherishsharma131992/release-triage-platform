@@ -21,8 +21,8 @@ import type {
 export type * from '../../contracts/domain';
 export type { ScriptFixItem, ScriptFixReport } from '../../contracts/scriptFixes';
 import type { ScriptFixReport } from '../../contracts/scriptFixes';
-import { canManuallyVerify, displayCategory, isManuallyVerified, isWaiverDeclined, passedInPlaywrightMcp } from '../../contracts/domain';
-export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, displayCategory, isManuallyVerified, isWaiverDeclined, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
+import { canManuallyVerify, canReportDefect, displayCategory, isManuallyVerified, isWaiverDeclined, passedInPlaywrightMcp } from '../../contracts/domain';
+export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, canReportEnvironmentIssue, isEnvironmentIssue, displayCategory, isManuallyVerified, isWaiverDeclined, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
@@ -78,9 +78,9 @@ export const api = {
       body: JSON.stringify(w),
     }).then((r) => json<Waiver & { assessment?: Assessment }>(r)),
   artifactUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}`,
-  /** Script fix report: automation scripts that need fixing, from this run and earlier runs. */
+  /** Scripts to Fix Report: automation scripts that need fixing, from this run and earlier runs. */
   scriptFixes: (assessmentId: string) => fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/script-fixes`).then((r) => json<ScriptFixReport>(r)),
-  /** Fetches a PDF report of the assessment (release report, or the script fix report) and saves it under the server's file name. */
+  /** Fetches a PDF report of the assessment (release report, or the Scripts to Fix Report) and saves it under the server's file name. */
   downloadReport: async (assessmentId: string, file: 'report.pdf' | 'script-fixes.pdf' = 'report.pdf') => {
     const res = await fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/${file}`);
     if (!res.ok) await json<never>(res);
@@ -96,6 +96,13 @@ export const api = {
   bugDraft: (assessmentId: string, failureId: string) =>
     fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/bug-draft`)
       .then((r) => json<{ draft: NewDefectDraft; options: DefectCreateOptions; evidence: Attachment[] }>(r)),
+  /** Prefilled Jira ticket listing the scripts to fix (Scripts to Fix Report). */
+  scriptFixTicketDraft: (assessmentId: string) =>
+    fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/script-fixes/ticket-draft`)
+      .then((r) => json<{ draft: NewDefectDraft; options: DefectCreateOptions; evidence: Attachment[] }>(r)),
+  createScriptFixTicket: (assessmentId: string, draft: NewDefectDraft) =>
+    post(`/api/assessments/${encodeURIComponent(assessmentId)}/script-fixes/ticket`, { draft, attachEvidence: false })
+      .then((r) => json<{ reported: ReportedDefect; warning: string | null; assessment: Assessment }>(r)),
   reportBug: (assessmentId: string, failureId: string, draft: NewDefectDraft, attachEvidence: boolean) =>
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/bug`, { draft, attachEvidence })
       .then((r) => json<{ reported: ReportedDefect; warning: string | null; assessment: Assessment }>(r)),
@@ -140,7 +147,7 @@ export const api = {
 /**
  * What a failure row still needs, shown as its colour in the Failures table:
  * PASSED (green): passed in the Playwright MCP re-run or manually verified;
- * REPORT_BUG (orange): new application defect reproduced by Playwright MCP, no Jira yet;
+ * REPORT_BUG (orange): new application defect reproduced by Playwright MCP, or new environment issue, no Jira yet;
  * VERIFY (yellow): new failure without Jira that a person should verify manually;
  * OTHER: tracked in Jira (known open defect) or already reported.
  */
@@ -183,6 +190,7 @@ export function reviewState(f: FailureRecord): ReviewState {
 /** What a pending row needs, for its badge tooltip. */
 export function reviewNeed(f: FailureRecord): string {
   const status = rowStatus(f);
+  if (status === 'REPORT_BUG' && f.finalAnalysis.classification === 'ENVIRONMENT') return 'Environment issue: report it in Jira for the team that owns the environment';
   if (status === 'REPORT_BUG') return f.closedDefect ? 'Reopen the matching closed bug, or report a new bug in Jira' : 'Report the bug in Jira';
   if (status === 'VERIFY') return 'Verify the test case manually';
   const key = f.jira?.issue.key ?? f.reportedDefect?.key;
@@ -192,9 +200,11 @@ export function reviewNeed(f: FailureRecord): string {
 /** Same rule as the server: a comment can be added to the Jira defect of a known open defect. */
 export const canCommentOnJira = (f: FailureRecord) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT' && !!f.jira;
 
-/** Same rule as the server: new (no Jira), application defect, reproduced by the Playwright MCP re-run, not yet reported. */
-export const canReportBug = (f: FailureRecord) =>
-  !f.reportedDefect && f.category === 'NEW_NO_JIRA' && f.finalAnalysis.classification === 'APPLICATION_DEFECT' && f.validation.status === 'REPRODUCED';
+/**
+ * Same rule as the server: new (no Jira), not yet reported, and either an application defect reproduced by the
+ * Playwright MCP re-run or an environment issue that did not pass in the re-run.
+ */
+export const canReportBug = (f: FailureRecord) => canReportDefect(f);
 
 export const pretty = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 export const decisionLabel = (d: string) => d.replace('_', '-');

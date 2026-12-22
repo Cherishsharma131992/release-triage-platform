@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Assessment, type ScriptFixItem, type ScriptFixReport } from '../api';
+import { JiraIssueDialog, type IssueSource } from './BugReportDialog';
 
 function pastText(i: ScriptFixItem): string {
   if (!i.past.failedRuns) return 'Not seen in earlier runs';
@@ -33,9 +34,23 @@ function Item({ i }: { i: ScriptFixItem }) {
   );
 }
 
-/** "Script fix report": automation scripts to fix, by kind of fix, from this run and earlier runs; downloadable as PDF. */
-export function ScriptFixDialog({ a, onClose }: { a: Assessment; onClose: () => void }) {
+/**
+ * "Scripts to Fix Report": automation scripts to fix, by kind of fix, from this run and earlier runs; downloadable
+ * as PDF, and can be raised as one Jira ticket.
+ */
+export function ScriptFixDialog({ a, onClose, onChanged }: { a: Assessment; onClose: () => void; onChanged: (updated: Assessment) => void }) {
   const [report, setReport] = useState<ScriptFixReport | null>(null);
+  const [ticketForm, setTicketForm] = useState(false);
+  const ticket = a.scriptFixTicket ?? null;
+  const ticketSource: IssueSource = {
+    id: `script-fixes/${a.id}`,
+    title: 'Create Jira ticket for script fixes',
+    subject: `Release ${a.execution.release} · build ${a.execution.build}`,
+    preparing: 'Preparing the ticket…',
+    load: () => api.scriptFixTicketDraft(a.id),
+    send: (draft) => api.createScriptFixTicket(a.id, draft),
+    doneNote: (r) => `${r.key} lists every script in this report with its suggested fix. The report shows the ticket from now on.`,
+  };
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
@@ -61,11 +76,18 @@ export function ScriptFixDialog({ a, onClose }: { a: Assessment; onClose: () => 
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal wide bug-dialog script-fix" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Script fix report" data-testid="script-fix-dialog">
+      <div className="modal wide bug-dialog script-fix" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Scripts to Fix Report" data-testid="script-fix-dialog">
         <div className="bug-head">
-          <h3>Script fix report</h3>
+          <h3>Scripts to Fix Report</h3>
           <span className="small muted">Release {a.execution.release} · build {a.execution.build}</span>
         </div>
+        {ticket && (
+          <p className="small fix-ticket" data-testid="script-fix-ticket">
+            Jira ticket{' '}
+            <a className="mono" href={ticket.url} target="_blank" rel="noreferrer">{ticket.key}</a>{' '}
+            created for these fixes on {new Date(ticket.reportedAt).toLocaleString()}.
+          </p>
+        )}
         {!report && !error && <div className="ai-running"><span className="spinner" /> Building the report…</div>}
         {error && <div className="error">{error}</div>}
         {report && (
@@ -103,12 +125,30 @@ export function ScriptFixDialog({ a, onClose }: { a: Assessment; onClose: () => 
           </>
         )}
         <div className="modal-actions">
+          {ticket ? (
+            <a className="btn ghost" href={ticket.url} target="_blank" rel="noreferrer">Open {ticket.key} in Jira</a>
+          ) : (
+            <button
+              className="btn ghost"
+              onClick={() => setTicketForm(true)}
+              disabled={!report || report.total === 0}
+              title={report && report.total === 0 ? 'No scripts to fix' : 'Create one Jira ticket listing these scripts and their suggested fixes'}
+              data-testid="script-fix-create-ticket"
+            >
+              Create Jira ticket
+            </button>
+          )}
           <button className="btn ghost" onClick={download} disabled={!report || downloading} data-testid="script-fix-pdf">
             {downloading ? 'Preparing PDF…' : 'Download PDF'}
           </button>
           <button className="btn" onClick={onClose}>Close</button>
         </div>
       </div>
+      {ticketForm && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <JiraIssueDialog source={ticketSource} onClose={() => setTicketForm(false)} onReported={onChanged} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canAiReview, canCommentOnJira, canReportBug, displayCategory, pct, api, canDecideWaiver, isWaiverDeclined, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
+import { canAiReview, canCommentOnJira, canReopenDefect, canReportBug, displayCategory, pct, api, canDecideWaiver, isWaiverDeclined, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 import { ScriptFixDialog } from './ScriptFixDialog';
@@ -144,9 +144,9 @@ function JiraCell({ f, onReport, onReopen, onComment, waiver }: {
       </>
     );
   }
-  if (canReportBug(f) && f.closedDefect) {
+  if (canReopenDefect(f)) {
     // The same bug was fixed and closed in Jira and is back: reopen it, or report a new bug.
-    const closed = f.closedDefect.issue;
+    const closed = f.closedDefect!.issue;
     const click = (fn: (f: FailureRecord) => void) => (e: React.MouseEvent) => {
       e.stopPropagation();
       fn(f);
@@ -179,7 +179,11 @@ function JiraCell({ f, onReport, onReopen, onComment, waiver }: {
       <button
         className="btn small report-bug"
         data-testid="report-bug"
-        title="New application defect reproduced by Playwright MCP: report it in Jira"
+        title={
+          f.finalAnalysis.classification === 'ENVIRONMENT'
+            ? 'Environment issue (Playwright MCP did not pass): report it in Jira for the team that owns the environment'
+            : 'New application defect reproduced by Playwright MCP: report it in Jira'
+        }
         onClick={(e) => {
           e.stopPropagation();
           onReport(f);
@@ -263,11 +267,11 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
           {filter !== 'ALL' && <button className="btn ghost small" onClick={() => onFilter('ALL')}>Clear filter: {pretty(filter)}</button>}
           <button className="btn small" onClick={() => setFixReport(true)} data-testid="script-fix-open"
             title="Automation scripts that need fixing (locators, waits, changed functionality, test data …), using earlier runs too">
-            Script fix report
+            Scripts to Fix Report
           </button>
         </div>
       </div>
-      {fixReport && <ScriptFixDialog a={a} onClose={() => setFixReport(false)} />}
+      {fixReport && <ScriptFixDialog a={a} onClose={() => setFixReport(false)} onChanged={onChanged} />}
       <div className="row-filters" role="group" aria-label="Filter by review" data-testid="review-filters">
         <button
           className={`chip ${review === 'ALL' ? 'active' : ''}`}
