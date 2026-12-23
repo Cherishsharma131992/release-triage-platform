@@ -125,6 +125,20 @@ describe('PDF report', () => {
     expect(renderReportHtml(a)).toMatch(/not re-run: Playwright MCP unavailable <span class="small muted">\[Not executed in Playwright MCP\]<\/span><\/th><td><b>1<\/b>/);
   });
 
+  it('lists environment issues found by the Playwright MCP re-run in their own row, not as needing human validation', async () => {
+    const { a } = await setup();
+    const still = mcpValidationRows(a.failures).find((r) => r.key === 'STILL_FAILING')!.items;
+    const env = still[0];
+    env.finalAnalysis = { ...env.finalAnalysis, classification: 'ENVIRONMENT' };
+    const rows = mcpValidationRows(a.failures);
+    const items = (k: string) => rows.find((r) => r.key === k)?.items ?? [];
+    expect(items('ENVIRONMENT')).toEqual([env]);
+    expect(items('STILL_FAILING')).not.toContain(env);
+    expect(items('PASSED').length + items('BUG_VERIFIED').length + items('ENVIRONMENT').length + items('STILL_FAILING').length).toBe(items('EXECUTED').length);
+    const html = renderReportHtml(a);
+    expect(html).toMatch(new RegExp(`<tr class="lvl-2"><th>↳ Environment issue identified by Playwright MCP</th><td><b>1</b>.*${env.testCaseKey}`));
+  });
+
   it('leaves Playwright MCP validation rows with a count of 0 out of the table', async () => {
     const { a } = await setup();
     const html = renderReportHtml(a);
