@@ -1,6 +1,7 @@
 import { APP_NAME, bugVerifiedByPlaywrightMcp, displayCategory, isManuallyVerified, explanationParagraphs, knownOpenDefectCount, manuallyVerifiedNote, needsBugReport, type Assessment, type FailureRecord, type ReleaseHealth } from '../../../contracts/domain';
 import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } from '../../../contracts/health';
 import { donutSegments, finalOutcome, sliceFigure } from '../../../contracts/finalOutcome';
+import { mcpValidationRows } from '../../../contracts/mcpValidation';
 import { errorHeadline } from '../pipeline/bugReport';
 
 const esc = (s: unknown) =>
@@ -12,7 +13,6 @@ const when = (iso: string) => new Date(iso).toISOString().replace('T', ' ').slic
 const list = (items: string[], empty = 'None') => (items.length ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="muted">${empty}</p>`);
 const link = (url: string | null | undefined, text: string) => (url ? `<a href="${esc(url)}">${esc(text)}</a>` : esc(text));
 const usesAI = (provider: string) => provider !== 'builtin';
-const TOTAL_FAILURES = 'Total failures in Allure report';
 
 function healthRow(label: string, h: ReleaseHealth): string {
   return `<tr><th>${esc(label)}</th><td>${h.total}</td><td class="good">${h.passed}</td><td class="bad">${h.failed}</td><td class="warn">${h.broken}</td><td>${h.skipped}</td><td><b>${h.passRate}%</b></td></tr>`;
@@ -58,22 +58,9 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   const e = a.execution;
   const after = healthAfterRevalidation(a);
   const failedCriteria = d.criteria.filter((c) => !c.passed);
-  const rerun = a.failures.filter((f) => f.validation.attempts.length > 0);
-  const passedOnRerun = rerun.filter((f) => f.validation.status === 'NOT_REPRODUCED');
-  const bugVerified = rerun.filter(bugVerifiedByPlaywrightMcp);
-  const stillFailing = rerun.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
-  const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
-  const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
-  // Playwright MCP validation rows; those with a count of 0 are left out (as on the dashboard).
-  const mcpRows = ([
-    [TOTAL_FAILURES, a.failures],
-    ['Test case IDs of known open defects', knownOpen],
-    ['Test case IDs and count of not approved for Playwright revalidation', notApproved],
-    ['Test case IDs and count of executed scenarios in Playwright MCP', rerun],
-    ['Passed on Playwright MCP re-run', passedOnRerun],
-    ['Bug verified by Playwright MCP', bugVerified],
-    ['Still failing, need human validation', stillFailing],
-  ] as Array<[string, FailureRecord[]]>).filter(([, items]) => items.length > 0);
+  // Playwright MCP validation table: Total failures, its sub-categories and the sub-categories of executed scenarios.
+  // Rows with a count of 0 are left out (as on the dashboard).
+  const mcpRows = mcpValidationRows(a.failures);
   const ids = (fs: FailureRecord[]) => (fs.length ? fs.map((f) => esc(f.testCaseKey ?? f.testName)).join(', ') : '<span class="muted">None</span>');
   const c = a.categoryCounts;
   const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -103,6 +90,9 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   th, td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid #e2e8f0; }
   thead th { background: #f1f5f9; font-size: 9.5px; text-transform: uppercase; color: #475569; }
   .kv th { width: 52%; font-weight: 500; color: #334155; }
+  .kv tr.lvl-0 th { font-weight: 600; color: #0f172a; }
+  .kv tr.lvl-1 th { padding-left: 14px; }
+  .kv tr.lvl-2 th { padding-left: 30px; }
   .pill { display: inline-block; padding: 1px 6px; border-radius: 9px; font-size: 9px; font-weight: 600; background: #e2e8f0; white-space: nowrap; }
   .pill.pass { background: #dcfce7; color: #166534; } .pill.fail { background: #fee2e2; color: #991b1b; }
   .impact-BLOCKING { background: #b91c1c; color: #fff; } .impact-HIGH { background: #fee2e2; color: #991b1b; }
@@ -174,7 +164,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
       <h2>Playwright MCP validation</h2>
       ${mcpRows.length
         ? `<table class="kv"><tbody>
-        ${mcpRows.map(([label, items]) => `<tr><th>${label}</th><td><b>${items.length}</b>${label === TOTAL_FAILURES ? '' : ` <span class="small">${ids(items)}</span>`}</td></tr>`).join('\n        ')}
+        ${mcpRows.map((r) => `<tr class="lvl-${r.level}"><th>${r.level ? '↳ ' : ''}${esc(r.label)}${r.note ? ` <span class="small muted">${esc(r.note)}</span>` : ''}</th><td><b>${r.items.length}</b>${r.key === 'TOTAL' ? '' : ` <span class="small">${ids(r.items)}</span>`}</td></tr>`).join('\n        ')}
       </tbody></table>`
         : '<p class="muted small">No failures in this run: nothing for Playwright MCP to validate.</p>'}
     </div>

@@ -4,6 +4,7 @@ import { createApp } from '../src/app';
 import { htmlToPdf, PdfUnavailableError } from '../src/report/pdf';
 import { renderReportHtml, reportFileName } from '../src/report/reportHtml';
 import { explanationParagraphs } from '../../contracts/domain';
+import { mcpValidationRows } from '../../contracts/mcpValidation';
 import { testContext } from './helpers';
 
 const binary = (res: request.Response, cb: (err: Error | null, body: Buffer) => void) => {
@@ -11,6 +12,10 @@ const binary = (res: request.Response, cb: (err: Error | null, body: Buffer) => 
   res.on('data', (c: Buffer) => chunks.push(c));
   res.on('end', () => cb(null, Buffer.concat(chunks)));
 };
+
+/** Cell of a Playwright MCP validation row (tree arrow and note allowed before the label's end). */
+const mcpRow = (html: string, label: string) =>
+  new RegExp(`<tr class="lvl-\\d"><th>(?:↳ )?${label}(?: <span class="small muted">[^<]*</span>)?</th><td>(.*?)</td>`).exec(html)?.[1] ?? '';
 
 async function setup(renderPdf?: (html: string) => Promise<Buffer>) {
   const ctx = testContext();
@@ -70,17 +75,54 @@ describe('PDF report', () => {
     const f = a.failures.find((x) => x.testCaseKey === 'SHOP-T512')!;
     f.validation = { eligible: false, status: 'NOT_ELIGIBLE', attempts: [], summary: 'Test case SHOP-T512 is not approved for automated Playwright MCP re-execution.' };
     const html = renderReportHtml(a);
-    const row = (label: string) => new RegExp(`<th>${label}</th><td>(.*?)</td>`).exec(html)?.[1] ?? '';
+    const row = (label: string) => mcpRow(html, label);
     expect(row('Test case IDs of known open defects')).toMatch(/<b>3<\/b>.*SHOP-T205, SHOP-T301, SHOP-T402/);
     expect(row('Test case IDs and count of not approved for Playwright revalidation')).toMatch(/<b>1<\/b>.*SHOP-T512/);
     expect(row('Test case IDs and count of executed scenarios in Playwright MCP')).toMatch(/<b>6<\/b>/);
     expect(row('Test case IDs and count of executed scenarios in Playwright MCP')).not.toContain('SHOP-T512');
     // SHOP-T405: application defect reproduced by Playwright MCP ("Report bug in Jira"): a verified bug, not human validation.
     expect(row('Bug verified by Playwright MCP')).toMatch(/<b>1<\/b>.*SHOP-T405/);
-    expect(row('Still failing, need human validation')).not.toContain('SHOP-T405');
+    expect(row('Test cases still failing and need human validation')).not.toContain('SHOP-T405');
     const executed = Number(/<b>(\d+)<\/b>/.exec(row('Test case IDs and count of executed scenarios in Playwright MCP'))![1]);
     const count = (label: string) => Number(/<b>(\d+)<\/b>/.exec(row(label))![1]);
-    expect(count('Passed on Playwright MCP re-run') + count('Bug verified by Playwright MCP') + count('Still failing, need human validation')).toBe(executed);
+    expect(count('Test cases passed in manual execution from Playwright MCP') + count('Bug verified by Playwright MCP') + count('Test cases still failing and need human validation')).toBe(executed);
+  });
+
+  it('shows the table as a tree whose sub-categories add up', async () => {
+    const { a } = await setup();
+    const html = renderReportHtml(a);
+    const level = (label: string) => Number(new RegExp(`<tr class="lvl-(\\d)"><th>(?:↳ )?${label}`).exec(html)?.[1]);
+    expect(level('Total failures in Allure report')).toBe(0);
+    expect(level('Test case IDs of known open defects')).toBe(1);
+    expect(level('Test case IDs and count of executed scenarios in Playwright MCP')).toBe(1);
+    expect(level('Test cases passed in manual execution from Playwright MCP')).toBe(2);
+    expect(level('Bug verified by Playwright MCP')).toBe(2);
+    expect(level('Test cases still failing and need human validation')).toBe(2);
+    expect(html).toMatch(/Test case IDs of known open defects <span class="small muted">\[Not executed in Playwright MCP\]<\/span>/);
+    const count = (label: string) => Number(/<b>(\d+)<\/b>/.exec(mcpRow(html, label))?.[1] ?? 0);
+    expect(count('Test case IDs of known open defects') + count('Test case IDs and count of executed scenarios in Playwright MCP')).toBe(a.failures.length);
+  });
+
+  it('puts every failure in exactly one sub-category', async () => {
+    const { a } = await setup();
+    // A known defect matched only by the second Jira search after its re-run: executed, not under known open defects.
+    const known = a.failures.find((f) => f.testCaseKey === 'SHOP-T205')!;
+    known.validation = { eligible: true, status: 'REPRODUCED', attempts: [{ attempt: 1, status: 'failed', errorMessage: 'x', similarity: 1, durationMs: 1 } as never], summary: 'Reproduced' };
+    // A new failure Playwright MCP could not run: its own row, marked as not executed.
+    const pending = a.failures.find((f) => f.testCaseKey === 'SHOP-T512')!;
+    pending.validation = { eligible: true, status: 'INCONCLUSIVE', attempts: [], summary: 'Playwright MCP unavailable; re-execution pending.' };
+    const rows = mcpValidationRows(a.failures);
+    const items = (k: string) => rows.find((r) => r.key === k)?.items ?? [];
+    expect(items('KNOWN_OPEN').map((f) => f.testCaseKey)).not.toContain('SHOP-T205');
+    expect(items('EXECUTED').map((f) => f.testCaseKey)).toContain('SHOP-T205');
+    expect(items('MCP_UNAVAILABLE').map((f) => f.testCaseKey)).toEqual(['SHOP-T512']);
+    const level1 = rows.filter((r) => r.level === 1).flatMap((r) => r.items);
+    expect(level1).toHaveLength(a.failures.length);
+    expect(new Set(level1).size).toBe(a.failures.length);
+    const level2 = rows.filter((r) => r.level === 2).flatMap((r) => r.items);
+    expect(new Set(level2).size).toBe(items('EXECUTED').length);
+    expect(level2).toHaveLength(items('EXECUTED').length);
+    expect(renderReportHtml(a)).toMatch(/not re-run: Playwright MCP unavailable <span class="small muted">\[Not executed in Playwright MCP\]<\/span><\/th><td><b>1<\/b>/);
   });
 
   it('leaves Playwright MCP validation rows with a count of 0 out of the table', async () => {
@@ -89,10 +131,10 @@ describe('PDF report', () => {
     // No test case in rc.3 is "not approved for revalidation": its row is left out.
     expect(a.failures.some((f) => f.validation.status === 'NOT_ELIGIBLE')).toBe(false);
     expect(html).not.toContain('not approved for Playwright revalidation');
-    expect(html).toContain('<th>Bug verified by Playwright MCP</th>');
+    expect(mcpRow(html, 'Bug verified by Playwright MCP')).toMatch(/<b>1<\/b>/);
     // No failures at all: no table, a short note instead.
     const empty = renderReportHtml({ ...a, failures: [] });
-    expect(empty).not.toContain('<th>Total failures in Allure report</th>');
+    expect(empty).not.toContain('Total failures in Allure report');
     expect(empty).toContain('No failures in this run: nothing for Playwright MCP to validate.');
   });
 
