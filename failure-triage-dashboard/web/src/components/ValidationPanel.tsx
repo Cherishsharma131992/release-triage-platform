@@ -51,6 +51,7 @@ const TONES: Partial<Record<McpRowKey, { tone?: string; why?: boolean; jiraLinks
   EXECUTED: {},
   PASSED: { tone: 'ok' },
   BUG_VERIFIED: { tone: 'bug', why: true },
+  ENVIRONMENT: { tone: 'env', why: true },
   STILL_FAILING: { tone: 'bad' },
 };
 

@@ -9,6 +9,7 @@ export type McpRowKey =
   | 'EXECUTED'
   | 'PASSED'
   | 'BUG_VERIFIED'
+  | 'ENVIRONMENT'
   | 'STILL_FAILING';
 
 export interface McpRow {
@@ -36,7 +37,10 @@ export function mcpValidationRows(failures: FailureRecord[]): McpRow[] {
   const unavailable = notRun.filter((f) => !knownOpen.includes(f) && !notApproved.includes(f));
   const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
   const bugVerified = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && bugVerifiedByPlaywrightMcp(f));
-  const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
+  const failingOnRerun = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
+  // Still failing on re-run and classified as an environment issue (service down, network, configuration).
+  const environment = failingOnRerun.filter((f) => f.finalAnalysis.classification === 'ENVIRONMENT');
+  const stillFailing = failingOnRerun.filter((f) => !environment.includes(f));
 
   const rows: McpRow[] = [
     { key: 'TOTAL', label: 'Total failures in Allure report', level: 0, items: failures },
@@ -46,6 +50,7 @@ export function mcpValidationRows(failures: FailureRecord[]): McpRow[] {
     { key: 'EXECUTED', label: 'Test case IDs and count of executed scenarios in Playwright MCP', level: 1, items: executed },
     { key: 'PASSED', label: 'Test cases passed in manual execution from Playwright MCP', level: 2, items: passed },
     { key: 'BUG_VERIFIED', label: 'Bug verified by Playwright MCP', level: 2, items: bugVerified },
+    { key: 'ENVIRONMENT', label: 'Environment issue identified by Playwright MCP', level: 2, items: environment },
     { key: 'STILL_FAILING', label: 'Test cases still failing and need human validation', level: 2, items: stillFailing },
   ];
   return rows.filter((r) => r.items.length > 0);
