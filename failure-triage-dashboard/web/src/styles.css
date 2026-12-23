@@ -177,3 +177,13 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .collapsible-head .card-actions{margin-left:auto}
 .collapsible-body{margin-top:14px}
 .card.collapsible:not(.open){padding-top:14px;padding-bottom:14px}
+/* Review banner: red while reviews are pending, green when the report is ready to share */
+.review-banner{display:flex;align-items:center;gap:14px;border-radius:10px;padding:12px 18px;border:1px solid;font-size:14px}
+.review-banner-icon{font-size:22px;line-height:1}
+.review-banner-text{flex:1}.review-banner-text .small{margin-top:2px;opacity:.9}
+.review-banner.pending{background:#fef2f2;border-color:#fca5a5;color:#991b1b;border-left:8px solid var(--bad)}
+.review-banner.pending .btn{background:var(--bad);border-color:var(--bad);color:#fff}
+.review-banner.done{background:#f0fdf4;border-color:#86efac;color:#166534;border-left:8px solid var(--good)}
+.review-banner.done .btn{background:var(--good);border-color:var(--good);color:#fff}
+/* Sections scrolled to (e.g. from the review banner) stay clear of the sticky header */
+.card.collapsible{scroll-margin-top:110px}

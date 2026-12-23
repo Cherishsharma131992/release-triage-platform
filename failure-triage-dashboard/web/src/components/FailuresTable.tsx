@@ -199,7 +199,7 @@ function JiraCell({ f, onReport, onReopen, onComment, waiver }: {
 
 const impactRank = { BLOCKING: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 
-type ReviewFilter = 'ALL' | Exclude<ReviewState, 'NONE'>;
+export type ReviewFilter = 'ALL' | Exclude<ReviewState, 'NONE'>;
 
 const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: string; hint: string }> = {
   PENDING: { icon: '⏳', label: 'Review pending', hint: 'Needs review: report or reopen the bug in Jira, verify the test case manually, or comment on / waive its open Jira defect' },
@@ -208,10 +208,13 @@ const REVIEW_BADGE: Record<Exclude<ReviewState, 'NONE'>, { icon: string; label: 
 
 const PAGE_SIZES = [10, 25, 50];
 
-export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged, aiEnabled = false, onAiReview, open, onToggle }: {
+export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen, onComment, onChanged, aiEnabled = false, onAiReview, open, onToggle, review, onReview }: {
   a: Assessment;
   open: boolean;
   onToggle: () => void;
+  /** Review filter (All / Review pending / Reviewed); kept by the app so the review banner can set it. */
+  review: ReviewFilter;
+  onReview: (r: ReviewFilter) => void;
   filter: FailureFilter;
   onFilter: (f: FailureFilter) => void;
   onOpen: (f: FailureRecord) => void;
@@ -224,7 +227,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   aiEnabled?: boolean;
   onAiReview?: (f: FailureRecord) => void;
 }) {
-  const [review, setReview] = useState<ReviewFilter>('ALL');
+  const setReview = onReview;
   const [fixReport, setFixReport] = useState(false);
   const [waiving, setWaiving] = useState<FailureRecord | null>(null);
   const [deciding, setDeciding] = useState<string | null>(null);
