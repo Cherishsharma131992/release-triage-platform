@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react';
 import type { Assessment, FailureRecord } from '../api';
-import { bugVerifiedByPlaywrightMcp, displayCategory } from '../../../contracts/domain';
+import { mcpValidationRows, type McpRowKey } from '../../../contracts/mcpValidation';
 import { Collapsible } from './Collapsible';
 
 const id = (f: FailureRecord) => f.testCaseKey ?? f.testName;
@@ -45,27 +44,21 @@ function Ids({ items, tone, why, jiraLinks }: { items: FailureRecord[]; tone?: s
   );
 }
 
+const TONES: Partial<Record<McpRowKey, { tone?: string; why?: boolean; jiraLinks?: boolean }>> = {
+  KNOWN_OPEN: { tone: 'warn', jiraLinks: true },
+  NOT_APPROVED: { tone: 'na', why: true },
+  MCP_UNAVAILABLE: { tone: 'na', why: true },
+  EXECUTED: {},
+  PASSED: { tone: 'ok' },
+  BUG_VERIFIED: { tone: 'bug', why: true },
+  STILL_FAILING: { tone: 'bad' },
+};
+
 export function ValidationPanel({ a, open, onToggle }: { a: Assessment; open: boolean; onToggle: () => void }) {
-  const executed = a.failures.filter((f) => f.validation.attempts.length > 0);
-  const passed = executed.filter((f) => f.validation.status === 'NOT_REPRODUCED');
-  // Reproduced application defects are confirmed bugs (report them in Jira), so they don't need human validation.
-  const bugVerified = executed.filter(bugVerifiedByPlaywrightMcp);
-  const stillFailing = executed.filter((f) => f.validation.status !== 'NOT_REPRODUCED' && !bugVerifiedByPlaywrightMcp(f));
-  const knownOpen = a.failures.filter((f) => displayCategory(f.category) === 'KNOWN_OPEN_DEFECT');
-  // New failures Playwright MCP could not re-run: test case not approved for revalidation (or not mapped / revalidation disabled).
-  const notApproved = a.failures.filter((f) => f.validation.status === 'NOT_ELIGIBLE');
-  const allRows: Array<[string, number, ReactNode]> = [
-    ['Total failures in Allure report', a.failures.length, null],
-    ['Test case IDs of known open defects', knownOpen.length, <Ids items={knownOpen} tone="warn" jiraLinks />],
-    ['Test case IDs and count of not approved for Playwright revalidation', notApproved.length, <Ids items={notApproved} tone="na" why={(f) => f.validation.summary} />],
-    ['Test case IDs and count of executed scenarios in Playwright MCP', executed.length, <Ids items={executed} />],
-    ['Test cases passed in manual execution from Playwright MCP', passed.length, <Ids items={passed} tone="ok" />],
-    ['Bug verified by Playwright MCP', bugVerified.length, <Ids items={bugVerified} tone="bug" why={(f) => f.validation.summary} />],
-    ['Test cases still failing and need human validation', stillFailing.length, <Ids items={stillFailing} tone="bad" />],
-  ];
-  // Rows with nothing to show (count 0) are left out; they come back as soon as their count changes.
-  const rows = allRows.filter(([, count]) => count > 0);
-  const summary = `${executed.length} re-run · ${passed.length} passed · ${stillFailing.length} need human validation`;
+  // Total failures, its sub-categories, and the sub-categories of executed scenarios. Rows with a count of 0 are left out.
+  const rows = mcpValidationRows(a.failures);
+  const count = (k: McpRowKey) => rows.find((r) => r.key === k)?.items.length ?? 0;
+  const summary = `${count('EXECUTED')} re-run · ${count('PASSED')} passed · ${count('STILL_FAILING')} need human validation`;
   return (
     <Collapsible id="validation" title="Playwright MCP validation" summary={summary} open={open} onToggle={onToggle}>
       {rows.length === 0 ? (
@@ -73,12 +66,22 @@ export function ValidationPanel({ a, open, onToggle }: { a: Assessment; open: bo
       ) : (
         <table className="mcp-summary" data-testid="mcp-summary">
           <tbody>
-            {rows.map(([label, count, ids]) => (
-              <tr key={label}>
-                <th>{label} :</th>
-                <td><b>{count}</b> {ids}</td>
-              </tr>
-            ))}
+            {rows.map((r) => {
+              const t = TONES[r.key];
+              return (
+                <tr key={r.key} className={`lvl-${r.level}`} data-testid={`mcp-row-${r.key}`}>
+                  <th>
+                    {r.level > 0 && <span className="tree" aria-hidden="true">↳</span>}
+                    {r.label}
+                    {r.note && <span className="mcp-note"> {r.note}</span>} :
+                  </th>
+                  <td>
+                    <b>{r.items.length}</b>{' '}
+                    {t && <Ids items={r.items} tone={t.tone} jiraLinks={t.jiraLinks} why={t.why ? (f) => f.validation.summary : undefined} />}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
