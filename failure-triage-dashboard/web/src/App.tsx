@@ -43,7 +43,8 @@ export function App() {
   const refreshList = useCallback(async (selectId?: string) => {
     const items = await api.listAssessments();
     setList(items);
-    setSelectedId((cur) => selectId ?? cur ?? items[0]?.id ?? null);
+    // The app opens on the About page: a report opens when picked (dropdown, About page) or right after an upload.
+    setSelectedId((cur) => selectId ?? (cur && items.some((i) => i.id === cur) ? cur : null));
   }, []);
 
   useEffect(() => {
@@ -53,7 +54,10 @@ export function App() {
   }, [refreshList]);
 
   useEffect(() => {
-    if (!selectedId) return;
+    if (!selectedId) {
+      setAssessment(null);
+      return;
+    }
     api.getAssessment(selectedId).then(setAssessment).catch((e) => setError(e.message));
   }, [selectedId]);
 
@@ -125,7 +129,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="logo">◆</span>
+          <button type="button" className="logo home-link" onClick={() => setSelectedId(null)} title="Home: About page" aria-label="Home: About page" data-testid="home">◆</button>
           <div>
             <h1>{APP_NAME}</h1>
             <p>Release quality intelligence</p>
@@ -136,7 +140,8 @@ export function App() {
             <>
               <label>
                 Assessment
-                <select value={selectedId ?? ''} onChange={(e) => setSelectedId(e.target.value)} data-testid="assessment-select">
+                <select value={selectedId ?? ''} onChange={(e) => setSelectedId(e.target.value || null)} data-testid="assessment-select">
+                  {!selectedId && <option value="">Choose a report…</option>}
                   {latestPerExecution.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.build} · {a.environment} · {a.decision.replace('_', '-')}
@@ -163,10 +168,10 @@ export function App() {
 
       {error && <div className="error">{error}</div>}
       {!assessment ? (
-        list.length ? (
+        selectedId ? (
           <div className="empty">Loading assessment…</div>
         ) : (
-          <AboutPage />
+          <AboutPage latest={latestPerExecution[0]} reportCount={latestPerExecution.length} onOpen={setSelectedId} />
         )
       ) : (
         <main>
