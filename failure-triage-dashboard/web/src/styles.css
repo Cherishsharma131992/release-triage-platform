@@ -187,3 +187,6 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .review-banner.done .btn{background:var(--good);border-color:var(--good);color:#fff}
 /* Sections scrolled to (e.g. from the review banner) stay clear of the sticky header */
 .card.collapsible{scroll-margin-top:110px}
+.review-banner.done .btn.ghost-on-green{background:#fff;color:#166534}
+.review-banner.frozen{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;border-left:8px solid #1d4ed8}
+.review-banner.frozen .btn{background:#1d4ed8;border-color:#1d4ed8;color:#fff}

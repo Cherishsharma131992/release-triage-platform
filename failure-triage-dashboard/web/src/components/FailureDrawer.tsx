@@ -1,5 +1,5 @@
 import { ManualVerifyToggle } from './ManualVerifyToggle';
-import { api, canCommentOnJira, canReopenDefect, canReportBug, displayCategory, pct, pretty, type Attachment, type Assessment, type FailureRecord, canManuallyVerify } from '../api';
+import { isFrozen, api, canCommentOnJira, canReopenDefect, canReportBug, displayCategory, pct, pretty, type Attachment, type Assessment, type FailureRecord, canManuallyVerify } from '../api';
 
 function Evidence({ items }: { items: Attachment[] }) {
   if (!items.length) return <p className="muted small">No attachments.</p>;
@@ -69,14 +69,14 @@ export function FailureDrawer({ a, f, onClose, onReport, onReopen, onComment, on
                 💬 <a href={c.url} target="_blank" rel="noreferrer">Comment added</a> {new Date(c.addedAt).toLocaleString()}: <span className="muted">{c.text.split('\n')[0]}</span>
               </div>
             ))}
-            {canCommentOnJira(f) && <button className="btn small" onClick={() => onComment(f)} data-testid="drawer-jira-comment">Add comment in Jira</button>}
+            {canCommentOnJira(f) && !isFrozen(a) && <button className="btn small" onClick={() => onComment(f)} data-testid="drawer-jira-comment">Add comment in Jira</button>}
           </div>
         ) : f.reportedDefect ? (
           <div className="box">
             <a href={f.reportedDefect.url} target="_blank" rel="noreferrer" className="mono">{f.reportedDefect.key}</a> — {f.reportedDefect.summary}
             <div className="muted small">{f.reportedDefect.issueType} {f.reportedDefect.action === 'REOPENED' ? 'reopened' : 'reported'} from the dashboard on {new Date(f.reportedDefect.reportedAt).toLocaleString()}</div>
           </div>
-        ) : canReopenDefect(f) && f.closedDefect ? (
+        ) : !isFrozen(a) && canReopenDefect(f) && f.closedDefect ? (
           <div className="box report-box" data-testid="drawer-closed-defect">
             <p className="small">
               No open Jira defect matches this failure, but closed bug{' '}
@@ -89,7 +89,7 @@ export function FailureDrawer({ a, f, onClose, onReport, onReopen, onComment, on
               <button className="btn ghost small" onClick={() => onReport(f)} data-testid="drawer-report-bug">Report new bug in Jira</button>
             </div>
           </div>
-        ) : canReportBug(f) ? (
+        ) : !isFrozen(a) && canReportBug(f) ? (
           <div className="box report-box">
             <p className="small">
               {f.finalAnalysis.classification === 'ENVIRONMENT'

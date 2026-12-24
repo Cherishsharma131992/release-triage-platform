@@ -24,7 +24,7 @@ import type { ScriptFixReport } from '../../contracts/scriptFixes';
 import { canReportDefect, displayCategory } from '../../contracts/domain';
 export { rowStatus, reviewState, canDecideWaiver, needsWaiverDecision, type RowStatus, type ReviewState } from '../../contracts/review';
 import { rowStatus } from '../../contracts/review';
-export { APP_NAME, ASSESSMENT_STEPS, canAiReview, canManuallyVerify, canReopenDefect, canReportEnvironmentIssue, isEnvironmentIssue, displayCategory, isManuallyVerified, isWaiverDeclined, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
+export { APP_NAME, ASSESSMENT_STEPS, isFrozen, canAiReview, canManuallyVerify, canReopenDefect, canReportEnvironmentIssue, isEnvironmentIssue, displayCategory, isManuallyVerified, isWaiverDeclined, knownOpenDefectCount, passedInPlaywrightMcp } from '../../contracts/domain';
 
 /** API error with the server's optional hints (e.g. why an upload was rejected). */
 export class ApiError extends Error {
@@ -130,6 +130,8 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ declined }),
     }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
+  freezeReport: (assessmentId: string) =>
+    post(`/api/assessments/${encodeURIComponent(assessmentId)}/freeze`).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
   setManualVerification: (assessmentId: string, failureId: string, verified: boolean) =>
     fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/failures/${encodeURIComponent(failureId)}/manual-verification`, {
       method: 'PUT',

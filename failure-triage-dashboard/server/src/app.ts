@@ -14,6 +14,8 @@ import { ScriptFixTicketService } from './pipeline/scriptFixTicket';
 import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
 import { DefectReopener } from './pipeline/reopenDefect';
 import { canAiReview, canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
+import { reviewState } from '../../contracts/review';
+import { ReportFrozenError } from './store/store';
 import type { AiAssist } from './ai/aiAssist';
 import { reviewFailure } from './ai/aiFailureReview';
 import { htmlToPdf, PdfUnavailableError } from './report/pdf';
@@ -117,6 +119,16 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
 
   app.use(express.json({ limit: '1mb' }));
 
+  /**
+   * Every change to a report (reviews, Jira actions, waiver decisions, AI validation, the script fix ticket) is
+   * refused once the report is frozen, before anything is sent to Jira or the AI.
+   */
+  app.use('/api/assessments/:id/', (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD') return next();
+    if (store.getAssessment(req.params.id)?.frozen) return next(new ReportFrozenError());
+    next();
+  });
+
   app.post('/api/uploads', (req, res) => {
     const uploadId = uploads.create(UploadInput.parse(req.body ?? {}));
     res.status(201).json({ uploadId, limits: UPLOAD_LIMITS });
@@ -215,6 +227,19 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     const { draft } = BugReportInput.parse(req.body);
     res.status(201).json(await fixTickets.create(req.params.id, draft));
   }));
+
+  /** "Freeze report": once no review is pending, makes the report final. Cannot be undone. */
+  app.post('/api/assessments/:id/freeze', (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    const pending = a.failures.filter((f) => reviewState(f) === 'PENDING').length;
+    if (pending) {
+      return res.status(409).json({ error: `${pending} ${pending === 1 ? 'review is' : 'reviews are'} still pending: complete them before freezing the report` });
+    }
+    a.frozen = { frozenAt: new Date().toISOString() };
+    store.saveAssessment(a);
+    res.json({ assessment: a });
+  });
 
   app.post('/api/assessments', wrap(async (req, res) => {
     const { executionId, mcpAttempts } = ExecutionInput.parse(req.body);
@@ -357,7 +382,9 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
    */
   app.post('/api/waivers', wrap(async (req, res) => {
     const { assessmentId, ...input } = WaiverInput.extend({ assessmentId: z.string().optional() }).parse(req.body);
-    if (assessmentId && !store.getAssessment(assessmentId)) return res.status(404).json({ error: 'Assessment not found' });
+    const target = assessmentId ? store.getAssessment(assessmentId) : undefined;
+    if (assessmentId && !target) return res.status(404).json({ error: 'Assessment not found' });
+    if (target?.frozen) throw new ReportFrozenError();
     const waiver = { id: newId('WVR'), approvedAt: new Date().toISOString(), ...input };
     store.addWaiver(waiver);
     // A waiver replaces an earlier "Record waiver: No" for the same defect.
@@ -385,6 +412,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
       const details = zodDetails(err);
       return res.status(400).json({ error: details.length === 1 ? details[0] : 'Validation failed', details, issues: err.issues });
     }
+    if (err instanceof ReportFrozenError) return res.status(409).json({ error: err.message });
     if (err instanceof UploadError) return res.status(400).json({ error: err.message, details: err.details });
     if (err instanceof BugReportError) return res.status(err.status).json({ error: err.message });
     if (err instanceof PdfUnavailableError) return res.status(503).json({ error: err.message });
