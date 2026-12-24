@@ -173,7 +173,7 @@ export function App() {
           <ReviewBanner a={assessment} onShowPending={showPendingReviews} onDownload={downloadPdf} downloading={downloading} onFrozen={showUpdated} />
           <DecisionBanner a={assessment} />
           <div className="grid two">
-            <HealthPanel a={assessment} {...section('health')} />
+            <HealthPanel a={assessment} {...section('health')} onOpenReport={setSelectedId} />
             <ValidationPanel a={assessment} {...section('validation')} />
           </div>
           <ClassificationPanel a={assessment} filter={filter} onFilter={filterFailures} {...section('classification')} />

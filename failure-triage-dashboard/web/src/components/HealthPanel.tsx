@@ -1,8 +1,9 @@
 import type { Assessment, ReleaseHealth } from '../api';
 import { healthAfterRevalidation, policyUsesAfterRerun } from '../../../contracts/health';
 import { Collapsible } from './Collapsible';
+import { HealthTrend } from './HealthTrend';
 
-export function HealthPanel({ a, open, onToggle }: { a: Assessment; open: boolean; onToggle: () => void }) {
+export function HealthPanel({ a, open, onToggle, onOpenReport }: { a: Assessment; open: boolean; onToggle: () => void; onOpenReport?: (assessmentId: string) => void }) {
   const after = healthAfterRevalidation(a);
   const usesAfter = policyUsesAfterRerun(a);
   const used = ' · used by release policy';
@@ -13,6 +14,7 @@ export function HealthPanel({ a, open, onToggle }: { a: Assessment; open: boolea
     <Collapsible id="health" title="Release health" summary={summary} open={open} onToggle={onToggle}>
       <HealthBlock title={`Automation run (before Playwright MCP)${usesAfter ? '' : used}`} h={a.health} testId="health-before" />
       <HealthBlock title={`After Playwright MCP re-runs${usesAfter ? used : ''}`} h={after.health} testId="health-after" />
+      {open && <HealthTrend a={a} onOpen={onOpenReport} />}
       <p className="muted small">
         {a.execution.triggeredBy} · {a.execution.ciJobUrl && <a href={a.execution.ciJobUrl} target="_blank" rel="noreferrer">CI run</a>}
       </p>

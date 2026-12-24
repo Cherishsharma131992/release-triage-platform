@@ -20,6 +20,8 @@ import type {
 
 export type * from '../../contracts/domain';
 export type { ScriptFixItem, ScriptFixReport } from '../../contracts/scriptFixes';
+export type { HealthTrend, TrendPoint } from '../../contracts/trend';
+import type { HealthTrend } from '../../contracts/trend';
 import type { ScriptFixReport } from '../../contracts/scriptFixes';
 import { canReportDefect, displayCategory } from '../../contracts/domain';
 export { rowStatus, reviewState, canDecideWaiver, needsWaiverDecision, type RowStatus, type ReviewState } from '../../contracts/review';
@@ -130,6 +132,7 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ declined }),
     }).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
+  healthTrend: (assessmentId: string) => fetch(`/api/assessments/${encodeURIComponent(assessmentId)}/trend`).then((r) => json<HealthTrend>(r)),
   freezeReport: (assessmentId: string) =>
     post(`/api/assessments/${encodeURIComponent(assessmentId)}/freeze`).then((r) => json<{ assessment: Assessment }>(r)).then((r) => r.assessment),
   setManualVerification: (assessmentId: string, failureId: string, verified: boolean) =>
