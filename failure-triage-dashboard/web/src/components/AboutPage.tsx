@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { APP_NAME } from '../api';
+import { APP_NAME, type AssessmentListItem } from '../api';
 
-/** Landing page shown before the first upload: what the utility does. Uploading starts from the top-right button. */
+/** Landing page shown at launch: what the utility does, plus a shortcut to the latest saved report. Uploading starts from the top-right button. */
 
 const icon = (path: ReactNode) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -54,7 +54,11 @@ const FEATURES: Array<{ title: string; text: string; icon: ReactNode }> = [
 
 const STEPS = ['Upload Allure results', 'AI triages every failure', 'Playwright MCP re-validates', 'Release decision & report'];
 
-export function AboutPage() {
+export function AboutPage({ latest, reportCount = 0, onOpen }: {
+  latest?: AssessmentListItem;
+  reportCount?: number;
+  onOpen?: (assessmentId: string) => void;
+}) {
   return (
     <div className="about" data-testid="about-page">
       <section className="about-hero">
@@ -75,9 +79,21 @@ export function AboutPage() {
               </li>
             ))}
           </ol>
-          <p className="about-cta">
-            To get started, click <strong>Upload Allure results</strong> at the top right.
-          </p>
+          {latest && onOpen ? (
+            <div className="about-cta about-open">
+              <button className="btn about-open-btn" onClick={() => onOpen(latest.id)} data-testid="about-open-latest">
+                Open latest report: {latest.build} · {latest.environment} · {latest.decision.replace('_', '-')}
+              </button>
+              <span>
+                {reportCount > 1 ? `${reportCount} saved reports: pick any from the Assessment list at the top. ` : ''}
+                Or click <strong>Upload Allure results</strong> for a new one.
+              </span>
+            </div>
+          ) : (
+            <p className="about-cta">
+              To get started, click <strong>Upload Allure results</strong> at the top right.
+            </p>
+          )}
         </div>
       </section>
       <section className="about-features">
