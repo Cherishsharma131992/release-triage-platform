@@ -584,7 +584,12 @@ export interface Assessment {
   audit: AuditInfo;
   /** Jira ticket created from the "Scripts to Fix Report" (one per assessment). */
   scriptFixTicket?: ReportedDefect | null;
+  /** Set by "Freeze report" once every review is done: the report is final and can no longer be changed. */
+  frozen?: { frozenAt: string } | null;
 }
+
+/** The report was frozen: no more reviews, Jira actions, waivers or AI validation on it. */
+export const isFrozen = (a: Pick<Assessment, "frozen">) => !!a.frozen;
 
 export interface AssessmentListItem {
   id: string;

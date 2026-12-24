@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, pct, pretty, type AiReview, type Assessment, type FailureRecord } from '../api';
+import { api, isFrozen, pct, pretty, type AiReview, type Assessment, type FailureRecord } from '../api';
 
 /**
  * "Validate using AI": the AI reviews a failure the Playwright MCP re-run could not settle (different failure or
@@ -33,7 +33,7 @@ export function AiReviewDialog({ a, f, aiEnabled, onClose, onReviewed }: {
 
   // First open: start the review straight away.
   useEffect(() => {
-    if (!f.aiReview && aiEnabled) void run();
+    if (!f.aiReview && aiEnabled && !isFrozen(a)) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -80,12 +80,12 @@ export function AiReviewDialog({ a, f, aiEnabled, onClose, onReviewed }: {
         )}
 
         <div className="modal-actions">
-          {review && !running && (
+          {review && !running && !isFrozen(a) && (
             <button className="btn ghost" onClick={run} disabled={!aiEnabled} title={aiEnabled ? 'Ask the AI again' : 'Turn on "Enable AI" to validate again'}>
               Validate again
             </button>
           )}
-          {!review && !running && error && (
+          {!review && !running && error && !isFrozen(a) && (
             <button className="btn ghost" onClick={run} disabled={!aiEnabled}>Try again</button>
           )}
           <button className="btn" onClick={onClose} disabled={running}>Close</button>

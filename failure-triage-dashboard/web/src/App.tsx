@@ -170,7 +170,7 @@ export function App() {
         )
       ) : (
         <main>
-          <ReviewBanner a={assessment} onShowPending={showPendingReviews} onDownload={downloadPdf} downloading={downloading} />
+          <ReviewBanner a={assessment} onShowPending={showPendingReviews} onDownload={downloadPdf} downloading={downloading} onFrozen={showUpdated} />
           <DecisionBanner a={assessment} />
           <div className="grid two">
             <HealthPanel a={assessment} {...section('health')} />

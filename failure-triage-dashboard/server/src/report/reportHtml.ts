@@ -83,6 +83,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   .badge.GO { background: #15803d; } .badge.NO_GO { background: #b91c1c; } .badge.HOLD { background: #b45309; }
   .meta { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 10px; margin-top: 8px; }
   .meta b { color: #475569; font-weight: 600; }
+  .meta .frozen { color: #166534; font-weight: 600; }
   .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
   .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 9px; }
   table { width: 100%; border-collapse: collapse; margin: 4px 0; page-break-inside: auto; }
@@ -125,6 +126,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
         <b>CI run</b><span>${e.ciJobUrl ? link(e.ciJobUrl, e.ciJobUrl) : '—'}</span>
         <b>Execution</b><span class="mono">${esc(e.executionId)}</span>
         <b>Generated</b><span>${when(generatedAt.toISOString())}</span>
+        ${a.frozen ? `<b>Status</b><span class="frozen">&#128274; Final: frozen ${when(a.frozen.frozenAt)}</span>` : ''}
       </div>
     </div>
     <div style="text-align:right">

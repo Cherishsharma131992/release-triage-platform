@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canAiReview, canCommentOnJira, canReopenDefect, canReportBug, displayCategory, pct, api, canDecideWaiver, isWaiverDeclined, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
+import { isFrozen, canAiReview, canCommentOnJira, canReopenDefect, canReportBug, displayCategory, pct, api, canDecideWaiver, isWaiverDeclined, pretty, reviewNeed, reviewState, rowStatus, usesAI, type Assessment, type FailureRecord, type ReviewState } from '../api';
 import type { FailureFilter } from './ClassificationPanel';
 import { ManualVerifyToggle } from './ManualVerifyToggle';
 import { ScriptFixDialog } from './ScriptFixDialog';
@@ -23,6 +23,8 @@ interface WaiverActions {
   onWaive: (f: FailureRecord) => void;
   onDecide: (f: FailureRecord, declined: boolean) => void;
   busy: string | null;
+  /** The report is frozen: show decisions, offer no actions. */
+  locked: boolean;
 }
 
 /** Approved waiver of the row's Jira defect, or "Waiver? Yes / No" with the "Record waiver" button. */
@@ -37,6 +39,9 @@ function WaiverCell({ f, actions }: { f: FailureRecord; actions: WaiverActions }
   if (!canDecideWaiver(f) || !f.jira) return null;
   const key = f.jira.issue.key;
   const declined = isWaiverDeclined(f);
+  if (actions.locked) {
+    return declined ? <div className="declined small" data-testid="waiver-declined">✗ Waiver declined: must be fixed before release</div> : null;
+  }
   const busy = actions.busy === f.id;
   const click = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -117,7 +122,7 @@ function JiraCell({ f, onReport, onReopen, onComment, waiver }: {
         {f.reportedDefect && (
           <div className="muted" data-testid="reported-action">{f.reportedDefect.action === 'REOPENED' ? 'Reopened' : 'Reported'} from dashboard</div>
         )}
-        {canCommentOnJira(f) && (
+        {canCommentOnJira(f) && !waiver.locked && (
           <button
             className="btn ghost small jira-comment"
             data-testid="jira-comment"
@@ -145,6 +150,7 @@ function JiraCell({ f, onReport, onReopen, onComment, waiver }: {
       </>
     );
   }
+  if (waiver.locked) return <span className="muted">—</span>;
   if (canReopenDefect(f)) {
     // The same bug was fixed and closed in Jira and is back: reopen it, or report a new bug.
     const closed = f.closedDefect!.issue;
@@ -235,6 +241,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
   const waiverActions: WaiverActions = {
     onWaive: setWaiving,
     busy: deciding,
+    locked: isFrozen(a),
     // No: declined (re-applies the release policy). Yes after No: clear the decline, then open the waiver dialog.
     onDecide: async (f, declined) => {
       if (!f.jira) return;
@@ -347,7 +354,7 @@ export function FailuresTable({ a, filter, onFilter, onOpen, onReport, onReopen,
               <td className="small"><JiraCell f={f} onReport={onReport} onReopen={onReopen} onComment={onComment} waiver={waiverActions} /></td>
               <td className="small">
                 {pretty(f.validation.status)}
-                {onAiReview && (f.aiReview || (aiEnabled && canAiReview(f))) && (
+                {onAiReview && (f.aiReview || (aiEnabled && canAiReview(f) && !isFrozen(a))) && (
                   <div>
                     <button
                       className="ai-link"

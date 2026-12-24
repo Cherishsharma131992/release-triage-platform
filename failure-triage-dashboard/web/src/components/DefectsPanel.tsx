@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, ApiError, pretty, type Assessment, type DefectSummary } from '../api';
+import { api, ApiError, isFrozen, pretty, type Assessment, type DefectSummary } from '../api';
 import { Collapsible } from './Collapsible';
 
 /** Same minimum as the server (WAIVER_MIN_JUSTIFICATION). */
@@ -44,7 +44,7 @@ export function DefectsPanel({ a, onWaiverAdded, open, onToggle }: { a: Assessme
                     <span title={d.waiver.justification}>✔ {d.waiver.approvedBy} ({d.waiver.approverRole}) until {d.waiver.expiresAt.slice(0, 10)}</span>
                   ) : d.waiverDeclined ? (
                     <span className="declined" title="Record waiver: No (Failures table). Click Yes there to record a waiver after all.">✗ Declined: must be fixed</span>
-                  ) : d.issue.statusCategory !== 'Done' ? (
+                  ) : d.issue.statusCategory !== 'Done' && !isFrozen(a) ? (
                     <button className="btn small" onClick={() => setTarget(d)}>Record waiver</button>
                   ) : (
                     <span className="muted">n/a</span>

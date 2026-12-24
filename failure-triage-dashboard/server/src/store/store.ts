@@ -21,6 +21,15 @@ import type { ArtifactSink, StoredArtifact } from '../../../contracts/adapters';
 
 export type { ArtifactSink, StoredArtifact };
 
+export const REPORT_FROZEN_MESSAGE = "This report is frozen: its reviews are final and it can no longer be changed";
+
+/** A change to a frozen report was refused (HTTP 409). */
+export class ReportFrozenError extends Error {
+  constructor() {
+    super(REPORT_FROZEN_MESSAGE);
+  }
+}
+
 export class Store implements ArtifactSink {
   readonly db: Database.Database;
 
@@ -209,6 +218,8 @@ export class Store implements ArtifactSink {
   }
 
   saveAssessment(a: Assessment): void {
+    // Last line of defence: nothing may rewrite a frozen report (routes refuse earlier, before any Jira call).
+    if (this.getAssessment(a.id)?.frozen) throw new ReportFrozenError();
     this.db
       .prepare(`INSERT OR REPLACE INTO assessments
         (id, execution_id, release, build, environment, created_at, decision, risk_score, pass_rate, policy_version, policy_hash, model_provider, model_name, model_version, payload)

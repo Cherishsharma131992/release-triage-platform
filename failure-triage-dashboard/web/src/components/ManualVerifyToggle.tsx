@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, canManuallyVerify, isManuallyVerified, passedInPlaywrightMcp, type Assessment, type FailureRecord } from '../api';
+import { api, isFrozen, canManuallyVerify, isManuallyVerified, passedInPlaywrightMcp, type Assessment, type FailureRecord } from '../api';
 
 /**
  * Switch for a new failure without Jira: "a person verified this test case manually and it works".
@@ -18,6 +18,13 @@ export function ManualVerifyToggle({ a, f, onChanged }: { a: Assessment; f: Fail
   }
   if (!canManuallyVerify(f)) return null;
   const on = isManuallyVerified(f);
+  if (isFrozen(a)) {
+    return on ? (
+      <div className="verify" data-testid="manual-verified-final">
+        <span className="pill ok" title={`Manually verified ${new Date(f.manualVerification!.verifiedAt).toLocaleString()}`}>✔ Manually verified</span>
+      </div>
+    ) : null;
+  }
 
   const toggle = async () => {
     if (saving) return;

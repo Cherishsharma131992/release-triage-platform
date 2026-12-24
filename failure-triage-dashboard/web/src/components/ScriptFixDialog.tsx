@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Assessment, type ScriptFixItem, type ScriptFixReport } from '../api';
+import { api, isFrozen, type Assessment, type ScriptFixItem, type ScriptFixReport } from '../api';
 import { JiraIssueDialog, type IssueSource } from './BugReportDialog';
 
 function pastText(i: ScriptFixItem): string {
@@ -127,7 +127,7 @@ export function ScriptFixDialog({ a, onClose, onChanged }: { a: Assessment; onCl
         <div className="modal-actions">
           {ticket ? (
             <a className="btn ghost" href={ticket.url} target="_blank" rel="noreferrer">Open {ticket.key} in Jira</a>
-          ) : (
+          ) : isFrozen(a) ? null : (
             <button
               className="btn ghost"
               onClick={() => setTicketForm(true)}
