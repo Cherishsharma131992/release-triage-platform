@@ -1,6 +1,6 @@
-// Upload-only dashboard: starts an empty dashboard whose only input is "Upload Allure results"
+// Upload-only dashboard: starts a dashboard whose only input is "Upload Allure results"
 // (no demo data, no CI results folder), plus the demo shop that Playwright MCP re-runs failures against.
-// Each launch starts from a clean database (KEEP_DATA=1 keeps the previous session's uploads).
+// Reports are kept between launches (Assessment dropdown, pass rate trend); FRESH=1 starts from an empty database.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -70,11 +70,13 @@ try {
   if (!fs.existsSync(platformEntry)) throw new Error('Run `npm run build` first (run-upload-test.cmd does this for you).');
   if (await isUp(`${platformUrl}/api/health`)) {
     throw new Error(`Another dashboard is already running on ${platformUrl}. Close it (Ctrl+C in its window) and start again, ` +
-      'so this one starts empty.');
+      'so this one can start.');
   }
 
-  // Fresh, empty data for every session (this folder only ever holds this launcher's database and uploads).
-  if (!/^(1|true|yes)$/i.test(env.KEEP_DATA ?? '')) fs.rmSync(dataDir, { recursive: true, force: true });
+  // Earlier reports are kept, so the Assessment dropdown and the pass rate trend include them.
+  // FRESH=1 (or clean-dashboard-data.bat) starts empty; this folder only holds this launcher's database and uploads.
+  const fresh = /^(1|true|yes)$/i.test(env.FRESH ?? '');
+  if (fresh) fs.rmSync(dataDir, { recursive: true, force: true });
   fs.mkdirSync(dataDir, { recursive: true });
 
   // The application under test, which Playwright MCP re-runs uploaded failures against.
@@ -87,7 +89,7 @@ try {
     await waitFor(`${shopUrl}/health`);
   }
 
-  log(`Starting an empty dashboard on ${platformUrl} (uploads only; test cases: ${env.TCM_ADAPTER ?? 'mock'}, defects: ${env.DEFECTS_ADAPTER ?? 'mock'})`);
+  log(`Starting the dashboard on ${platformUrl} (${fresh ? "empty" : "earlier reports kept"}; uploads only; test cases: ${env.TCM_ADAPTER ?? 'mock'}, defects: ${env.DEFECTS_ADAPTER ?? 'mock'})`);
   start(process.execPath, [platformEntry], {
     cwd: root,
     env: {
