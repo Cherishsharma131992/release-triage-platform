@@ -15,6 +15,7 @@ import { COMMENT_MAX, JiraCommenter } from './pipeline/jiraComment';
 import { DefectReopener } from './pipeline/reopenDefect';
 import { canAiReview, canManuallyVerify, needsBugReport, passedInPlaywrightMcp } from '../../contracts/domain';
 import { reviewState } from '../../contracts/review';
+import { healthTrend } from '../../contracts/trend';
 import { ReportFrozenError } from './store/store';
 import type { AiAssist } from './ai/aiAssist';
 import { reviewFailure } from './ai/aiFailureReview';
@@ -178,6 +179,13 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
     const a = store.getAssessment(req.params.id);
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
     res.json(a);
+  });
+
+  /** Release health trend: pass rates of this report and the earlier reports of the same environment. */
+  app.get('/api/assessments/:id/trend', (req, res) => {
+    const a = store.getAssessment(req.params.id);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    res.json(healthTrend(a, store.assessmentsForEnvironment(a.execution.environment)));
   });
 
   /** The assessment as a downloadable PDF report (?inline=1 opens it in the browser instead). */

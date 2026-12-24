@@ -277,6 +277,13 @@ export class Store implements ArtifactSink {
     }));
   }
 
+  /** Full reports of one environment (for the release health trend). */
+  assessmentsForEnvironment(environment: string): Assessment[] {
+    return (this.db.prepare('SELECT payload FROM assessments WHERE environment = ?').all(environment) as { payload: string }[]).map(
+      (r) => JSON.parse(r.payload) as Assessment,
+    );
+  }
+
   hasAssessmentForExecution(executionId: string): boolean {
     return !!this.db.prepare('SELECT 1 FROM assessments WHERE execution_id = ? LIMIT 1').get(executionId);
   }
