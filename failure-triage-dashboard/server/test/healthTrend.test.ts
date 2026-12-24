@@ -50,3 +50,28 @@ describe('Release health trend', () => {
     expect(capped.points.at(-1)!.current).toBe(true);
   });
 });
+
+describe('Pass rate trend in the PDF report', () => {
+  it('shows the chart and figures of the current and earlier reports', async () => {
+    const ctx = testContext();
+    await ctx.service.assess('exec-2.14.0-rc.3');
+    await ctx.service.assess('exec-2.14.0-rc.4');
+    const rc5 = await ctx.service.assess('exec-2.14.0-rc.5');
+    const app = createApp({ ...ctx, webDist: undefined });
+    const html = (await request(app).get(`/api/assessments/${rc5.id}/report.html`).expect(200)).text;
+    expect(html).toContain('data-testid="pdf-trend"');
+    expect(html).toMatch(/Pass rate trend <span class="muted small">· staging · last 3 reports · ▲ [\d.]+ pts vs previous report/);
+    expect(html).toContain('<svg class="trend-svg"');
+    expect(html.match(/<tr class="trend-current">/g)).toHaveLength(1);
+    expect(html).toContain('2.14.0-rc.3');
+  });
+
+  it('says when there is no earlier report, and leaves the block out without trend data', async () => {
+    const ctx = testContext();
+    const rc3 = await ctx.service.assess('exec-2.14.0-rc.3');
+    const app = createApp({ ...ctx, webDist: undefined });
+    expect((await request(app).get(`/api/assessments/${rc3.id}/report.html`).expect(200)).text).toContain('No earlier report for the staging environment yet');
+    const { renderReportHtml } = await import('../src/report/reportHtml');
+    expect(renderReportHtml(rc3)).not.toContain('Pass rate trend');
+  });
+});

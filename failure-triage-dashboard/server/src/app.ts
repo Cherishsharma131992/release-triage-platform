@@ -192,7 +192,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   app.get('/api/assessments/:id/report.pdf', wrap(async (req, res) => {
     const a = store.getAssessment(req.params.id);
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
-    const pdf = await renderPdf(renderReportHtml(a));
+    const pdf = await renderPdf(renderReportHtml(a, new Date(), healthTrend(a, store.assessmentsForEnvironment(a.execution.environment))));
     const disposition = req.query.inline ? 'inline' : 'attachment';
     res.set('Content-Disposition', `${disposition}; filename="${reportFileName(a)}"`).type('application/pdf').send(pdf);
   }));
@@ -201,7 +201,7 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   app.get('/api/assessments/:id/report.html', (req, res) => {
     const a = store.getAssessment(req.params.id);
     if (!a) return res.status(404).json({ error: 'Assessment not found' });
-    res.type('html').send(renderReportHtml(a));
+    res.type('html').send(renderReportHtml(a, new Date(), healthTrend(a, store.assessmentsForEnvironment(a.execution.environment))));
   });
 
   /** Scripts to Fix Report: automation scripts that need fixing (locators, waits, changed functionality …), using earlier runs too. */

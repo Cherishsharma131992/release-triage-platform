@@ -3,6 +3,8 @@ import { healthAfterRevalidation, policyPassRateNote, policyUsesAfterRerun } fro
 import { donutSegments, finalOutcome, sliceFigure } from '../../../contracts/finalOutcome';
 import { mcpValidationRows } from '../../../contracts/mcpValidation';
 import { errorHeadline } from '../pipeline/bugReport';
+import type { HealthTrend } from '../../../contracts/trend';
+import { trendHtml } from './trendHtml';
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -52,7 +54,8 @@ function jiraCell(f: FailureRecord): string {
 }
 
 /** Standalone, print-ready HTML of an assessment (the content of the dashboard), rendered to PDF by ./pdf. */
-export function renderReportHtml(a: Assessment, generatedAt = new Date()): string {
+/** `trend`: pass rates of this and earlier reports of the same environment (shown under Release health). */
+export function renderReportHtml(a: Assessment, generatedAt = new Date(), trend?: HealthTrend): string {
   const d = a.decision;
   const verifiedNote = manuallyVerifiedNote(a.failures);
   const e = a.execution;
@@ -112,6 +115,12 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
   .legend .sw { width: 8px; height: 8px; border-radius: 2px; margin-top: 3px; }
   .legend .ids { font-size: 8.5px; }
   .legend b { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .trend h3 { margin: 10px 0 4px; font-size: 12px; }
+  .trend-legend { display: flex; gap: 16px; margin-bottom: 2px; }
+  .trend-legend i { display: inline-block; width: 16px; vertical-align: middle; margin-right: 4px; }
+  .trend-svg { width: 100%; max-width: 640px; height: auto; display: block; }
+  .trend-table td, .trend-table th { padding: 2px 6px; }
+  .trend-current td { background: #eff6ff; }
   .audit { margin-top: 16px; padding-top: 6px; border-top: 1px solid #cbd5e1; color: #64748b; font-size: 9px; }
 </style></head>
 <body>
@@ -160,6 +169,7 @@ export function renderReportHtml(a: Assessment, generatedAt = new Date()): strin
       ? 'No failures were re-run through Playwright MCP, so health is unchanged.'
       : `${after.rerun} failure(s) re-run through Playwright MCP: ${after.recovered} passed on re-run (counted as passed), ${after.rerun - after.recovered} still failing.`
   } ${esc(policyPassRateNote(a))}</p>
+  ${trendHtml(trend)}
 
   <div class="cols keep" style="grid-template-columns: 1.3fr 1fr">
     <div>
