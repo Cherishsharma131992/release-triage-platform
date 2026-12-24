@@ -164,8 +164,8 @@ Use **Upload Allure results** in the dashboard header when a run did not come fr
 2. The upload is validated. It needs `*-result.json` files with a name and a status, and a generated HTML report is rejected with a hint. The dialog shows the test counts and warnings, such as failures without a test case link, which cannot be re-run through Playwright MCP.
 3. The run is assessed like any CI run, and the dialog shows each step live: test cases → history and Jira → classification and **Playwright MCP re-runs** → release policy → **GO / NO-GO / HOLD**. **View assessment** then opens it.
 
-**Upload-only dashboard:** double-click `applications/demo-shop/run-upload-test.cmd`, or run `npm run demo:upload`. It opens an empty dashboard whose only option is **Upload Allure results**. Behind it:
-- **No other data:** `RESULTS_ADAPTER=uploads` means there's no CI results source and no demo data. Every launch starts from a clean database in `applications/demo-shop/.upload-test/`; set `KEEP_DATA=1` to keep the previous session.
+**Upload-only dashboard:** double-click `applications/demo-shop/run-upload-test.cmd`, or run `npm run demo:upload`. It opens a dashboard whose only option is **Upload Allure results**. Behind it:
+- **No other data:** `RESULTS_ADAPTER=uploads` means there's no CI results source and no demo data. Reports are saved in `applications/demo-shop/.upload-test/` and kept between launches, so the Assessment dropdown and the pass rate trend include earlier uploads. To start empty, set `FRESH=1` or run `clean-dashboard-data.bat`.
 - **Integrations:** test cases and Jira come from your `.env`.
 - **MCP re-runs:** Playwright MCP re-runs go against the demo shop, which starts with `BUGS=vat,search`.
 - **Samples:** ready-made uploads are in `applications/demo-shop/sample-allure-results/` (`go.zip`, `no-go.zip`, `hold.zip`).

@@ -1,7 +1,7 @@
 @echo off
-rem Upload-only dashboard: double-click to start an empty dashboard whose only option is
+rem Upload-only dashboard: double-click to start a dashboard whose only option is
 rem "Upload Allure results" (no demo data), plus the demo shop that Playwright MCP re-runs failures against.
-rem Every launch starts clean; set KEEP_DATA=1 to keep the previous session's uploads. HEADED=0 runs MCP headless.
+rem Earlier reports are kept between launches; set FRESH=1 (or run clean-dashboard-data.bat) to start empty. HEADED=0 runs MCP headless.
 rem Uses portable Node 22 when present so better-sqlite3 matches.
 setlocal
 if exist "%USERPROFILE%\tools\node-v22.23.5-win-x64\node.exe" set "PATH=%USERPROFILE%\tools\node-v22.23.5-win-x64;%PATH%"
