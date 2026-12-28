@@ -45,7 +45,7 @@ class IntegrationTracker {
   async check(a: AdapterBase): Promise<void> {
     try {
       const r = await a.healthCheck();
-      this.statuses.set(a.adapter, { name: a.name, adapter: a.adapter, status: r.ok ? 'OK' : 'UNAVAILABLE', message: r.message ?? null });
+      this.statuses.set(a.adapter, { name: a.name, adapter: a.adapter, status: r.ok ? (r.degraded ? 'DEGRADED' : 'OK') : 'UNAVAILABLE', message: r.message ?? null });
     } catch (err) {
       this.statuses.set(a.adapter, { name: a.name, adapter: a.adapter, status: 'UNAVAILABLE', message: (err as Error).message });
     }
@@ -55,6 +55,12 @@ class IntegrationTracker {
     const prev = this.statuses.get(a.adapter);
     if (prev?.status === 'UNAVAILABLE') return;
     this.statuses.set(a.adapter, { name: a.name, adapter: a.adapter, status: degradedOnly ? 'DEGRADED' : 'UNAVAILABLE', message: (err as Error).message ?? String(err) });
+  }
+
+  /** The message of a degraded integration (e.g. TestRail down, local copy used), else null. */
+  degraded(a: AdapterBase): string | null {
+    const st = this.statuses.get(a.adapter);
+    return st?.status === 'DEGRADED' ? st.message : null;
   }
 
   isUp(a: AdapterBase): boolean {
@@ -159,7 +165,9 @@ export class AssessmentService {
     report(
       'TEST_CASES',
       integrations.isUp(adapters.testCases)
-        ? `${testCases.size} of ${keys.length} linked test case(s) found in ${adapters.testCases.name}.`
+        ? integrations.degraded(adapters.testCases)
+          ? `${testCases.size} of ${keys.length} linked test case(s) found. ${integrations.degraded(adapters.testCases)}.`
+          : `${testCases.size} of ${keys.length} linked test case(s) found in ${adapters.testCases.name}.`
         : `${adapters.testCases.name} unavailable; failures cannot be re-run through Playwright MCP.`,
     );
     report('DEFECTS', `Matching failure history and ${adapters.defects.name} defects…`);
@@ -300,7 +308,9 @@ export class AssessmentService {
         validation = notEligible('Playwright re-validation disabled by release policy.');
       } else if (!p.testCase) {
         validation = notEligible(
-          integrations.isUp(adapters.testCases) ? 'No Zephyr test case mapped to this script.' : 'Zephyr test case data unavailable.',
+          integrations.isUp(adapters.testCases)
+            ? `No ${adapters.testCases.name} test case mapped to this script.`
+            : `${adapters.testCases.name} test case data unavailable.`,
         );
       } else if (!p.testCase.playwrightRevalidationApproved) {
         validation = notEligible(`Test case ${p.testCase.key} is not approved for automated Playwright MCP re-execution.`);
