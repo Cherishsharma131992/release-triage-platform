@@ -166,7 +166,7 @@ Use **Upload Allure results** in the dashboard header when a run did not come fr
 
 **Upload-only dashboard:** double-click `applications/demo-shop/run-upload-test.cmd`, or run `npm run demo:upload`. It opens a dashboard whose only option is **Upload Allure results**. Behind it:
 - **No other data:** `RESULTS_ADAPTER=uploads` means there's no CI results source and no demo data. Reports are saved in `applications/demo-shop/.upload-test/` and kept between launches, so the Assessment dropdown and the pass rate trend include earlier uploads. To start empty, set `FRESH=1` or run `clean-dashboard-data.bat`.
-- **Integrations:** test cases and Jira come from your `.env`.
+- **Integrations:** test cases and Jira come from your `.env`. If TestRail can't be reached (e.g. an expired trial), the test cases are read from the local copy `applications/demo-shop/test-cases/test-cases.json`, and TestRail shows as degraded in the report with the reason.
 - **MCP re-runs:** the demo shop starts twice with `BUGS=vat,search`: **Develop** on http://develop.shop.localhost:4101 and **Staging** on http://staging.shop.localhost:4102. Each upload is re-run on the environment chosen for it. Browsers resolve `*.localhost` to this machine, so no hosts file change is needed; `SHOP_PORT_DEVELOP` / `SHOP_PORT_STAGING` move them.
 - **Samples:** ready-made uploads are in `applications/demo-shop/sample-allure-results/` (`go.zip`, `no-go.zip`, `hold.zip`).
 
@@ -232,7 +232,7 @@ Component, business-critical and revalidation flags are stored as labels and the
 |---|---|---|
 | Allure results (CI `allure-results` dirs) | `RESULTS_ADAPTER` | `ALLURE_RESULTS_DIR`: one sub-directory per execution. Release/environment from `environment.properties` (`RELEASE`, `ENVIRONMENT`), build/CI link from `executor.json`. Retries collapse to the last attempt. A run is assessed once `executor.json` exists or no file changed for `ALLURE_SETTLE_MS` (default 60000). |
 | Zephyr Scale Cloud (API v2) | `TCM_ADAPTER` | `ZEPHYR_API_TOKEN`, optional `ZEPHYR_BASE_URL` (EU: `https://eu.api.zephyrscale.smartbear.com/v2`), `ZEPHYR_PROJECT_KEY` for the import. Custom fields/labels: `Automation Script`, `Business Critical` / `business-critical`, `Playwright Revalidation` / `playwright-revalidation`, `Component`. |
-| TestRail (API v2) | `TCM_ADAPTER=testrail` | `TESTRAIL_URL`, `TESTRAIL_USER`, `TESTRAIL_API_KEY`; `TESTRAIL_PROJECT` / optional `TESTRAIL_SUITE_ID` for the import. |
+| TestRail (API v2) | `TCM_ADAPTER=testrail` | `TESTRAIL_URL`, `TESTRAIL_USER`, `TESTRAIL_API_KEY`; `TESTRAIL_PROJECT` / optional `TESTRAIL_SUITE_ID` for the import. Optional `TESTRAIL_FALLBACK_CASES`: a local test-cases.json (TestRail IDs from `TESTRAIL_KEY_MAP_FILE`) used while TestRail is unavailable. |
 | Jira Cloud (REST v3) | `DEFECTS_ADAPTER` | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS`, optional `JIRA_SEVERITY_FIELD` (e.g. `customfield_10050`, otherwise severity is derived from priority) and `JIRA_BUG_ISSUE_TYPES`. Test case keys in labels/summary become direct links. |
 | Playwright MCP | `REVALIDATION_ADAPTER` | `PLAYWRIGHT_BASE_URL_DEVELOP` / `PLAYWRIGHT_BASE_URL_STAGING` (app under test per environment; `PLAYWRIGHT_BASE_URL` for other environments). `PLAYWRIGHT_MCP_URL` for a running server (Streamable HTTP); otherwise `@playwright/mcp` is spawned headless per attempt (`PLAYWRIGHT_MCP_EXECUTABLE_PATH` to pick a browser). |
 

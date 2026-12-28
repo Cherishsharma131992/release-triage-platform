@@ -4,6 +4,8 @@ import type { AppEnvironment } from './environments';
 export interface HealthCheckResult {
   ok: boolean;
   message?: string;
+  /** Usable, but not fully (e.g. TestRail down, its local copy used): shown as degraded with the message. */
+  degraded?: boolean;
 }
 
 export interface AdapterBase {

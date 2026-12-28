@@ -107,6 +107,9 @@ try {
       ...env,
       PORT: String(port),
       RESULTS_ADAPTER: 'uploads',
+      // While TestRail is unavailable (e.g. an expired trial), its test cases are read from this local copy.
+      TESTRAIL_FALLBACK_CASES: env.TESTRAIL_FALLBACK_CASES ?? path.join(demoDir, 'test-cases', 'test-cases.json'),
+      TESTRAIL_KEY_MAP_FILE: env.TESTRAIL_KEY_MAP_FILE ?? path.join(root, 'test-case-management', 'testrail', 'mapping', 'testrail-key-map.json'),
       SEED_DEMO_DATA: 'false',
       DB_PATH: path.join(dataDir, 'triage.db'),
       UPLOADS_DIR: path.join(dataDir, 'uploads'),
