@@ -293,6 +293,7 @@ export class AssessmentService {
       // FR-04: AI analysis + Playwright MCP validation.
       const initial = await ai.classifyFailure(analysisInput);
       let validation;
+      let refused: string | null = null;
       if (category !== 'NEW_NO_JIRA') {
         validation = notRequired(`Failure is tracked by Jira ${jira!.issue.key}; targeted re-execution not required.`);
       } else if (!policy.validation.enabled) {
@@ -305,11 +306,15 @@ export class AssessmentService {
         validation = notEligible(`Test case ${p.testCase.key} is not approved for automated Playwright MCP re-execution.`);
       } else if (!integrations.isUp(adapters.revalidation)) {
         validation = { eligible: true, status: 'INCONCLUSIVE' as const, attempts: [], summary: 'Playwright MCP unavailable; re-execution pending.' };
+      } else if ((refused = adapters.revalidation.preflight?.(p.testCase, execution.environment) ?? null)) {
+        // Wrong or missing environment URL: this failure is not re-run, and Playwright MCP stays available for the others.
+        validation = { eligible: true, status: 'INCONCLUSIVE' as const, attempts: [], summary: `Not re-run in Playwright MCP: ${refused.replace(/\.$/, '')}.` };
+        report('TRIAGE', `${which}: not re-run — ${refused}`);
       } else {
         rerun++;
         validation = await revalidate(
           adapters.revalidation,
-          { executionId, testCase: p.testCase, errorMessage: r.errorMessage, stackTrace: r.stackTrace, originalSignature: p.fingerprint.signature },
+          { executionId, testCase: p.testCase, errorMessage: r.errorMessage, stackTrace: r.stackTrace, originalSignature: p.fingerprint.signature, environment: execution.environment },
           {
             attempts: mcpAttempts,
             similarityThreshold: policy.validation.reproductionSimilarityThreshold,

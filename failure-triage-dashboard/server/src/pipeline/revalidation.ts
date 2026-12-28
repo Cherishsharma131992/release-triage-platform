@@ -16,6 +16,8 @@ export interface RevalidationTarget {
   errorMessage: string | null;
   stackTrace: string | null;
   originalSignature: string;
+  /** The run's environment: re-runs open its application URL. */
+  environment?: string | null;
 }
 
 export function notRequired(summary: string): ValidationResult {
@@ -49,7 +51,12 @@ const INFRA_KINDS: Array<[kind: string, pattern: RegExp]> = [
   ['gateway error', /\b50[234]\b|Bad Gateway|Service Unavailable|Gateway Timeout/i],
 ];
 const infraKind = (s: string | null) => INFRA_KINDS.find(([, re]) => re.test(s ?? ''))?.[0] ?? null;
-const hostPort = (s: string | null) => /\b((?:\d{1,3}\.){3}\d{1,3}|localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):(\d{2,5})\b/i.exec(s ?? '')?.slice(1, 3).join(':').toLowerCase() ?? null;
+/** 127.x, localhost and *.localhost are all this machine, e.g. 127.0.0.1:4199 and inventory.develop.shop.localhost:4199. */
+const LOOPBACK = /^(127(?:\.\d{1,3}){3}|localhost|.+\.localhost)$/i;
+const hostPort = (s: string | null) => {
+  const m = /\b((?:\d{1,3}\.){3}\d{1,3}|localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):(\d{2,5})\b/i.exec(s ?? '');
+  return m ? `${LOOPBACK.test(m[1]) ? 'loopback' : m[1].toLowerCase()}:${m[2]}` : null;
+};
 
 /**
  * True when the re-run hit the same kind of infrastructure failure as the original run (e.g. "connect ECONNREFUSED
@@ -84,6 +91,7 @@ export async function revalidate(
         attempt: i,
         originalErrorMessage: target.errorMessage,
         originalStackTrace: target.stackTrace,
+        environment: target.environment ?? null,
       });
       let signature: string | null = null;
       let similarity: number | null = null;

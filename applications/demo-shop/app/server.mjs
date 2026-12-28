@@ -1,8 +1,12 @@
 // Demo storefront used to exercise the platform with real automation, Allure output and Playwright MCP re-runs.
 // Bugs are injected with BUGS=vat,search (comma separated). Recommendations load with a random delay (flaky tests).
+// Environments: `node app/server.mjs --env=develop` (or SHOP_ENV=develop) serves http://develop.shop.localhost:4101,
+// `--env=staging` serves http://staging.shop.localhost:4102. Browsers resolve *.localhost to this machine, no hosts file needed.
 import http from 'node:http';
+import { shopEnvironment } from './environments.mjs';
 
-const PORT = Number(process.env.SHOP_PORT ?? 4100);
+const ENV = shopEnvironment(process.argv.find((a) => a.startsWith('--env='))?.slice(6) ?? process.env.SHOP_ENV);
+const PORT = Number(process.env.SHOP_PORT ?? ENV?.port ?? 4100);
 const BUGS = new Set((process.env.BUGS ?? '').split(',').map((s) => s.trim()).filter(Boolean));
 
 const PRODUCTS = [
@@ -14,14 +18,16 @@ const PRODUCTS = [
 const USERS = { 'qa@shop.test': { password: 'Passw0rd!', name: 'QA' } };
 const VAT = { Germany: 0.19, France: 0.2, 'United States': 0 };
 
-const layout = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${title} · Demo Shop</title>
+const ribbon = ENV ? `<span class="env env-${ENV.name}" data-testid="shop-environment">${ENV.label}</span>` : '';
+const layout = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${title} · Demo Shop${ENV ? ` (${ENV.label})` : ''}</title>
 <style>body{font-family:system-ui;margin:0}nav{background:#0f172a;padding:10px 20px}nav a{color:#fff;margin-right:16px}main{padding:20px}
+.env{float:right;color:#fff;font:600 12px system-ui;padding:3px 10px;border-radius:10px;letter-spacing:.05em}.env-develop{background:#2563eb}.env-staging{background:#c2410c}
 .card{border:1px solid #ddd;border-radius:8px;padding:12px;margin:8px 0;max-width:420px}button{padding:6px 12px}label{display:block;margin:8px 0}</style>
 <script>
 const cart = () => JSON.parse(localStorage.getItem('cart') || '[]');
 function add(id){ const c = cart(); c.push(id); localStorage.setItem('cart', JSON.stringify(c)); document.getElementById('flash').textContent = 'Added to cart'; }
 </script>
-</head><body><nav><a href="/">Home</a><a href="/products">Products</a><a href="/cart">Cart</a><a href="/login">Sign in</a></nav><main>${body}</main></body></html>`;
+</head><body><nav><a href="/">Home</a><a href="/products">Products</a><a href="/cart">Cart</a><a href="/login">Sign in</a>${ribbon}</nav><main>${body}</main></body></html>`;
 
 const money = (n) => `€${n.toFixed(2)}`;
 
@@ -92,8 +98,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/login') return html(login());
   if (url.pathname === '/api/recommendations') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ items: ['Desk Lamp', 'Monitor Arm'] }));
   if (url.pathname === '/health') return res.writeHead(200).end('ok');
-  if (url.pathname === '/api/build') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ bugs: [...BUGS] }));
+  if (url.pathname === '/api/build') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ bugs: [...BUGS], environment: ENV?.name ?? null, url: ENV?.url ?? null }));
   html(layout('Not found', '<h1>Not found</h1>'), 404);
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`Demo shop on http://127.0.0.1:${PORT} (bugs: ${[...BUGS].join(', ') || 'none'})`));
+const shown = ENV && PORT === ENV.port ? `${ENV.label} demo shop on ${ENV.url}` : `Demo shop on http://${ENV ? `${ENV.name}.shop.localhost` : '127.0.0.1'}:${PORT}`;
+server.listen(PORT, '127.0.0.1', () => console.log(`${shown} (bugs: ${[...BUGS].join(', ') || 'none'})`));

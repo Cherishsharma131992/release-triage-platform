@@ -269,7 +269,7 @@
     "steps": [
       {
         "index": 1,
-        "action": "Navigate to http://127.0.0.1:4199/health",
+        "action": "Navigate to http://inventory.{environment}.shop.localhost:4199/health",
         "expected": "Shows \"ok\""
       }
     ],

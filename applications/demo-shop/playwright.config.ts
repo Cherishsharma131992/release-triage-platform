@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from '@playwright/test';
+import { shopEnvironment } from './app/environments.mjs';
 
 const env = process.env;
 // Headed by default so the run is visible; HEADED=0 runs headless (CI).
@@ -9,6 +10,9 @@ const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
 // SUITE=all runs every spec (regression + all suites) as one pool; unset runs the regular regression specs.
 const suite = env.SUITE?.trim().toLowerCase() || null;
 const all = suite === 'all';
+// SHOP_ENV=develop|staging runs against that environment's shop (start it with npm run shop:develop / shop:staging)
+// and records the environment in the Allure results.
+const shopEnv = shopEnvironment(env.SHOP_ENV);
 const suiteDir = suite && !all ? `./automation-scripts/suites/${suite}` : null;
 if (suiteDir && !fs.existsSync(path.join(__dirname, suiteDir))) throw new Error(`Unknown SUITE "${suite}" (expected go, no-go, hold or all).`);
 
@@ -19,7 +23,7 @@ export default defineConfig({
   retries: 0,
   workers: headed ? 1 : 4,
   use: {
-    baseURL: env.SHOP_URL ?? 'http://127.0.0.1:4100',
+    baseURL: env.SHOP_URL ?? shopEnv?.url ?? 'http://127.0.0.1:4100',
     screenshot: 'only-on-failure',
     headless: !headed,
     launchOptions: {
@@ -34,7 +38,7 @@ export default defineConfig({
       'allure-playwright',
       {
         resultsDir: env.ALLURE_RUN_DIR ?? 'allure-reports/local',
-        environmentInfo: { RELEASE: env.DEMO_RELEASE ?? '1.0.0', BUILD: env.DEMO_BUILD ?? 'local', ENVIRONMENT: 'local-demo' },
+        environmentInfo: { RELEASE: env.DEMO_RELEASE ?? '1.0.0', BUILD: env.DEMO_BUILD ?? 'local', ENVIRONMENT: shopEnv?.name ?? 'local-demo' },
       },
     ],
   ],
