@@ -35,7 +35,7 @@ From the repo root:
 | C53 | DEMO-T8 | Placing an order shows confirmation | checkout | passes |
 | C54 | DEMO-T9 | Home page shows recommendations | home | **fails**: timing; the test waits 0.8 s but recommendations load in 2–4 s. **Passes on MCP re-run** |
 | C55 | DEMO-T10 | Product cards show formatted prices | catalog | passes |
-| C56 | DEMO-T11 | Inventory service is healthy | api | **fails**: no inventory service on port 4199 (fails again on MCP re-run) |
+| C56 | DEMO-T11 | Inventory service is healthy | api | **fails**: no inventory service on port 4199 (fails again on MCP re-run, at `http://inventory.{environment}.shop.localhost:4199/health`) |
 | C57 | DEMO-T12 | Loyalty customer can sign in | auth | **fails**: test data missing (fails again on MCP re-run) |
 | C58 | DEMO-T13 | Home page loads | home | passes |
 | C59 | DEMO-T14 | Empty cart shows empty state | cart | passes |

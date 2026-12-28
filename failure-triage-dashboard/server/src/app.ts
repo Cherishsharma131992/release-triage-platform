@@ -161,6 +161,8 @@ export function createApp({ store, adapters, service, policy, uploads, webDist, 
   });
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  // Application URL Playwright MCP re-runs open for each environment the upload dialog offers.
+  app.get('/api/revalidation/environments', (_req, res) => res.json({ environments: adapters.revalidation.environmentUrls?.() ?? [] }));
 
   app.get('/api/executions', wrap(async (_req, res) => {
     const executions = await adapters.results.listExecutions();

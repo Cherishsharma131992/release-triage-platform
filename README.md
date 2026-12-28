@@ -160,19 +160,22 @@ Failure and Jira text (test names, steps, errors, bug summaries) is sent to Open
 
 Use **Upload Allure results** in the dashboard header when a run did not come from a connected CI folder:
 
-1. Pick the `allure-results` folder written by the test run, or a .zip of it. Optionally set the release, environment and build; otherwise they come from the run's `environment.properties` and `executor.json`. Choose the **Retry count for Playwright MCP** (1, 2 or 3; default 1): each failure approved for revalidation is re-run that many times. Assessing the same upload again keeps that count. Runs from CI or the webhook use the policy's `validation.attempts`. With 1 attempt, a flaky failure can't show up as intermittent; choose 2 or 3 to detect that.
+1. Pick the `allure-results` folder written by the test run, or a .zip of it. Choose the **Environment** the tests ran on, **Develop** or **Staging**: Playwright MCP re-runs the failures on that environment's application (the dialog shows the URL). Optionally set the release and build; otherwise they come from the run's `environment.properties` and `executor.json`. Choose the **Retry count for Playwright MCP** (1, 2 or 3; default 1): each failure approved for revalidation is re-run that many times. Assessing the same upload again keeps that count. Runs from CI or the webhook use the policy's `validation.attempts`. With 1 attempt, a flaky failure can't show up as intermittent; choose 2 or 3 to detect that.
 2. The upload is validated. It needs `*-result.json` files with a name and a status, and a generated HTML report is rejected with a hint. The dialog shows the test counts and warnings, such as failures without a test case link, which cannot be re-run through Playwright MCP.
 3. The run is assessed like any CI run, and the dialog shows each step live: test cases → history and Jira → classification and **Playwright MCP re-runs** → release policy → **GO / NO-GO / HOLD**. **View assessment** then opens it.
 
 **Upload-only dashboard:** double-click `applications/demo-shop/run-upload-test.cmd`, or run `npm run demo:upload`. It opens a dashboard whose only option is **Upload Allure results**. Behind it:
 - **No other data:** `RESULTS_ADAPTER=uploads` means there's no CI results source and no demo data. Reports are saved in `applications/demo-shop/.upload-test/` and kept between launches, so the Assessment dropdown and the pass rate trend include earlier uploads. To start empty, set `FRESH=1` or run `clean-dashboard-data.bat`.
 - **Integrations:** test cases and Jira come from your `.env`.
-- **MCP re-runs:** Playwright MCP re-runs go against the demo shop, which starts with `BUGS=vat,search`.
+- **MCP re-runs:** the demo shop starts twice with `BUGS=vat,search`: **Develop** on http://develop.shop.localhost:4101 and **Staging** on http://staging.shop.localhost:4102. Each upload is re-run on the environment chosen for it. Browsers resolve `*.localhost` to this machine, so no hosts file change is needed; `SHOP_PORT_DEVELOP` / `SHOP_PORT_STAGING` move them.
 - **Samples:** ready-made uploads are in `applications/demo-shop/sample-allure-results/` (`go.zip`, `no-go.zip`, `hold.zip`).
 
 Set `HEADED=0` for headless MCP re-runs. If another dashboard is running on the same port, the script stops and asks you to close it first.
 
-Uploads work with any `RESULTS_ADAPTER` setting (`mock`, `live` or `uploads`), and are kept under `UPLOADS_DIR`. Re-runs through Playwright MCP need the same setup as CI runs: `REVALIDATION_ADAPTER=live`, `PLAYWRIGHT_BASE_URL` pointing at the application, and the failing tests' test cases in the TCM tool.
+Uploads work with any `RESULTS_ADAPTER` setting (`mock`, `live` or `uploads`), and are kept under `UPLOADS_DIR`. Re-runs through Playwright MCP need the same setup as CI runs: `REVALIDATION_ADAPTER=live`, the failing tests' test cases in the TCM tool, and the application URL of each environment:
+- `PLAYWRIGHT_BASE_URL_DEVELOP` must contain `dev` or `develop` (e.g. `https://dev.myapp.com`), and `PLAYWRIGHT_BASE_URL_STAGING` must contain `staging`.
+- Relative steps such as `Navigate to /login` open the chosen environment's URL. A step's full URL must contain the same keyword, otherwise that failure is not re-run and is marked Inconclusive with the reason. For another service of the environment, write `{environment}` in the URL, e.g. `Navigate to https://api.{environment}.myapp.com/health`.
+- Runs whose environment is neither Develop nor Staging (e.g. from a CI folder) use `PLAYWRIGHT_BASE_URL`, without the keyword check.
 
 ## API
 
@@ -231,7 +234,7 @@ Component, business-critical and revalidation flags are stored as labels and the
 | Zephyr Scale Cloud (API v2) | `TCM_ADAPTER` | `ZEPHYR_API_TOKEN`, optional `ZEPHYR_BASE_URL` (EU: `https://eu.api.zephyrscale.smartbear.com/v2`), `ZEPHYR_PROJECT_KEY` for the import. Custom fields/labels: `Automation Script`, `Business Critical` / `business-critical`, `Playwright Revalidation` / `playwright-revalidation`, `Component`. |
 | TestRail (API v2) | `TCM_ADAPTER=testrail` | `TESTRAIL_URL`, `TESTRAIL_USER`, `TESTRAIL_API_KEY`; `TESTRAIL_PROJECT` / optional `TESTRAIL_SUITE_ID` for the import. |
 | Jira Cloud (REST v3) | `DEFECTS_ADAPTER` | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS`, optional `JIRA_SEVERITY_FIELD` (e.g. `customfield_10050`, otherwise severity is derived from priority) and `JIRA_BUG_ISSUE_TYPES`. Test case keys in labels/summary become direct links. |
-| Playwright MCP | `REVALIDATION_ADAPTER` | `PLAYWRIGHT_BASE_URL` (app under test). `PLAYWRIGHT_MCP_URL` for a running server (Streamable HTTP); otherwise `@playwright/mcp` is spawned headless per attempt (`PLAYWRIGHT_MCP_EXECUTABLE_PATH` to pick a browser). |
+| Playwright MCP | `REVALIDATION_ADAPTER` | `PLAYWRIGHT_BASE_URL_DEVELOP` / `PLAYWRIGHT_BASE_URL_STAGING` (app under test per environment; `PLAYWRIGHT_BASE_URL` for other environments). `PLAYWRIGHT_MCP_URL` for a running server (Streamable HTTP); otherwise `@playwright/mcp` is spawned headless per attempt (`PLAYWRIGHT_MCP_EXECUTABLE_PATH` to pick a browser). |
 
 ### Re-validation step format
 Only Zephyr test cases approved for re-validation are re-run, and their steps must use this grammar. A step outside it makes the attempt **inconclusive**; the platform never guesses.

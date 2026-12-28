@@ -1,11 +1,13 @@
 // Upload-only dashboard: starts a dashboard whose only input is "Upload Allure results"
-// (no demo data, no CI results folder), plus the demo shop that Playwright MCP re-runs failures against.
+// (no demo data, no CI results folder), plus the demo shop that Playwright MCP re-runs failures against, once per
+// environment: Develop on http://develop.shop.localhost:4101 and Staging on http://staging.shop.localhost:4102.
 // Reports are kept between launches (Assessment dropdown, pass rate trend); FRESH=1 starts from an empty database.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ENVIRONMENTS } from './app/environments.mjs';
 
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(demoDir, '..', '..');
@@ -18,8 +20,11 @@ const dataDir = path.join(demoDir, '.upload-test');
 // vat: the no-go sample's failures reproduce on MCP re-runs; search: the hold sample's known defect.
 const bugs = env.BUGS ?? 'vat,search';
 const headed = !/^(0|false|no)$/i.test(env.HEADED ?? '');
-const shopPort = Number(env.SHOP_PORT ?? 4100);
-const shopUrl = `http://127.0.0.1:${shopPort}`;
+// One shop per environment; SHOP_PORT_DEVELOP / SHOP_PORT_STAGING move them to other ports.
+const shops = Object.values(ENVIRONMENTS).map((e) => {
+  const port = Number(env[`SHOP_PORT_${e.name.toUpperCase()}`] ?? e.port);
+  return { ...e, port, url: `http://${e.name}.shop.localhost:${port}`, local: `http://127.0.0.1:${port}` };
+});
 const port = Number(env.PORT ?? 4000);
 const platformUrl = `http://localhost:${port}`;
 const children = [];
@@ -79,14 +84,20 @@ try {
   if (fresh) fs.rmSync(dataDir, { recursive: true, force: true });
   fs.mkdirSync(dataDir, { recursive: true });
 
-  // The application under test, which Playwright MCP re-runs uploaded failures against.
-  if (await isUp(`${shopUrl}/health`)) {
-    const running = await fetch(`${shopUrl}/api/build`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    log(`Demo shop already running on ${shopUrl} (bugs: ${running?.bugs?.join(', ') || 'none'}) — Playwright MCP re-runs use it.`);
-  } else {
-    log(`Starting the demo shop on ${shopUrl} (bugs: ${bugs || 'none'}) for Playwright MCP re-runs`);
-    start(process.execPath, [path.join(demoDir, 'app', 'server.mjs')], { env: { ...env, SHOP_PORT: String(shopPort), BUGS: bugs } });
-    await waitFor(`${shopUrl}/health`);
+  // The application under test, once per environment: Playwright MCP re-runs an upload's failures on the environment chosen for it.
+  for (const shop of shops) {
+    if (await isUp(`${shop.local}/health`)) {
+      const running = await fetch(`${shop.local}/api/build`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (running?.environment !== shop.name) {
+        throw new Error(`Port ${shop.port} is already used by ${running?.environment ? `the ${running.environment} shop` : 'another program'}. ` +
+          `Close it, or set SHOP_PORT_${shop.name.toUpperCase()} to a free port.`);
+      }
+      log(`${shop.label} demo shop already running on ${shop.url} (bugs: ${running.bugs?.join(', ') || 'none'})`);
+    } else {
+      log(`Starting the ${shop.label} demo shop on ${shop.url} (bugs: ${bugs || 'none'})`);
+      start(process.execPath, [path.join(demoDir, 'app', 'server.mjs'), `--env=${shop.name}`], { env: { ...env, SHOP_PORT: String(shop.port), BUGS: bugs } });
+      await waitFor(`${shop.local}/health`);
+    }
   }
 
   log(`Starting the dashboard on ${platformUrl} (${fresh ? "empty" : "earlier reports kept"}; uploads only; test cases: ${env.TCM_ADAPTER ?? 'mock'}, defects: ${env.DEFECTS_ADAPTER ?? 'mock'})`);
@@ -100,7 +111,9 @@ try {
       DB_PATH: path.join(dataDir, 'triage.db'),
       UPLOADS_DIR: path.join(dataDir, 'uploads'),
       REVALIDATION_ADAPTER: 'live',
-      PLAYWRIGHT_BASE_URL: shopUrl,
+      // Each upload's failures are re-run on the environment chosen in the upload dialog.
+      PLAYWRIGHT_BASE_URL_DEVELOP: shops.find((s) => s.name === 'develop').url,
+      PLAYWRIGHT_BASE_URL_STAGING: shops.find((s) => s.name === 'staging').url,
       PLAYWRIGHT_MCP_EXECUTABLE_PATH: env.PLAYWRIGHT_MCP_EXECUTABLE_PATH || env.DEMO_CHROME_PATH || bundledChromium(),
       PLAYWRIGHT_MCP_HEADLESS: headed ? 'false' : 'true',
       ...(headed ? { PLAYWRIGHT_MCP_STEP_DELAY_MS: env.PLAYWRIGHT_MCP_STEP_DELAY_MS ?? '600' } : {}),
@@ -111,7 +124,8 @@ try {
   if (!/^(0|false|no)$/i.test(env.OPEN_DASHBOARD ?? '')) openBrowser(platformUrl);
   log(`Dashboard ready: ${platformUrl} — click "Upload Allure results".`);
   console.log(`  Sample uploads: ${path.relative(root, path.join(demoDir, 'sample-allure-results'))}\\{go,no-go,hold}.zip`);
-  console.log('  Press Ctrl+C to stop the dashboard and the demo shop.');
+  for (const shop of shops) console.log(`  ${shop.label} demo shop: ${shop.url}`);
+  console.log('  Press Ctrl+C to stop the dashboard and the demo shops.');
 } catch (err) {
   console.error(`\n[upload-test] ${err.message}`);
   shutdown(1);

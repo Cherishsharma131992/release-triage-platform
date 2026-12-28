@@ -21,6 +21,9 @@ import type {
 export type * from '../../contracts/domain';
 export type { ScriptFixItem, ScriptFixReport } from '../../contracts/scriptFixes';
 export type { HealthTrend, TrendPoint } from '../../contracts/trend';
+export { APP_ENVIRONMENTS, type AppEnvironment } from '../../contracts/environments';
+export type { RevalidationEnvironmentUrl } from '../../contracts/adapters';
+import type { RevalidationEnvironmentUrl } from '../../contracts/adapters';
 import type { HealthTrend } from '../../contracts/trend';
 import type { ScriptFixReport } from '../../contracts/scriptFixes';
 import { canReportDefect, displayCategory } from '../../contracts/domain';
@@ -62,6 +65,9 @@ export const uploads = {
     post(`/api/uploads/${uploadId}/complete`, { mcpAttempts }).then((r) => json<{ executionId: string; validation: UploadValidation }>(r)),
   discard: (uploadId: string) => fetch(`/api/uploads/${uploadId}`, { method: 'DELETE' }).catch(() => undefined),
   progress: (executionId: string) => fetch(`/api/executions/${encodeURIComponent(executionId)}/progress`).then((r) => json<AssessmentProgress>(r)),
+  /** The application URL Playwright MCP re-runs open for each environment. */
+  environments: () =>
+    fetch('/api/revalidation/environments').then((r) => json<{ environments: RevalidationEnvironmentUrl[] }>(r)).then((r) => r.environments),
 };
 
 export const api = {

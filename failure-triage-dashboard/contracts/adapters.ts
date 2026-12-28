@@ -1,4 +1,5 @@
 import type { DefectCreateOptions, Execution, ExecutionSummary, JiraIssue, NewDefectDraft, TestCase, Attachment } from './domain';
+import type { AppEnvironment } from './environments';
 
 export interface HealthCheckResult {
   ok: boolean;
@@ -67,6 +68,8 @@ export interface RevalidationRequest {
   attempt: number;
   originalErrorMessage: string | null;
   originalStackTrace: string | null;
+  /** The run's environment (e.g. develop, staging): re-runs open that environment's application URL. */
+  environment?: string | null;
 }
 
 export interface RevalidationRun {
@@ -78,8 +81,20 @@ export interface RevalidationRun {
 }
 
 /** Targeted re-execution (e.g. Playwright MCP). Throws when the run itself could not be executed. */
+export interface RevalidationEnvironmentUrl {
+  environment: AppEnvironment;
+  label: string;
+  url: string | null;
+  /** Why re-runs for this environment cannot start (no URL configured, or it does not name the environment). */
+  problem: string | null;
+}
+
 export interface RevalidationAdapter extends AdapterBase {
   runTestCase(request: RevalidationRequest): Promise<RevalidationRun>;
+  /** Why this test case cannot be re-run for the environment (e.g. a URL outside it), checked before any attempt; null when it can. */
+  preflight?(testCase: TestCase, environment: string | null): string | null;
+  /** The application URL re-runs use for each selectable environment. */
+  environmentUrls?(): RevalidationEnvironmentUrl[];
 }
 
 export interface Adapters {

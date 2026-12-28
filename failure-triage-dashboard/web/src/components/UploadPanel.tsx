@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ApiError, ASSESSMENT_STEPS, decisionLabel, uploads, type AssessmentProgress, type AssessmentStep, type UploadValidation } from '../api';
+import {
+  ApiError,
+  APP_ENVIRONMENTS,
+  ASSESSMENT_STEPS,
+  decisionLabel,
+  uploads,
+  type AppEnvironment,
+  type AssessmentProgress,
+  type AssessmentStep,
+  type RevalidationEnvironmentUrl,
+  type UploadValidation,
+} from '../api';
 
 type Phase = 'select' | 'uploading' | 'assessing' | 'done' | 'failed';
 type StepState = 'pending' | 'running' | 'done' | 'failed';
@@ -33,7 +44,12 @@ function Step({ state, title, children }: { state: StepState; title: string; chi
 /** Upload an Allure results folder or .zip, validate it, then follow its assessment (Playwright MCP included) to a decision. */
 export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAssessed: (assessmentId: string) => void }) {
   const [files, setFiles] = useState<File[]>([]);
-  const [meta, setMeta] = useState({ release: '', environment: '', build: '' });
+  const [meta, setMeta] = useState<{ release: string; environment: AppEnvironment | ''; build: string }>({ release: '', environment: '', build: '' });
+  const [envUrls, setEnvUrls] = useState<RevalidationEnvironmentUrl[]>([]);
+  useEffect(() => {
+    uploads.environments().then(setEnvUrls).catch(() => setEnvUrls([]));
+  }, []);
+  const envUrl = envUrls.find((e) => e.environment === meta.environment) ?? null;
   const [mcpAttempts, setMcpAttempts] = useState(1);
   const [phase, setPhase] = useState<Phase>('select');
   const [sent, setSent] = useState(0);
@@ -64,7 +80,7 @@ export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAs
     setError(null);
   };
 
-  const canUpload = phase === 'select' && files.length > 0 && !summary.tooBig.length && (summary.zips > 0 || summary.results > 0);
+  const canUpload = phase === 'select' && files.length > 0 && !!meta.environment && !summary.tooBig.length && (summary.zips > 0 || summary.results > 0);
 
   const start = async () => {
     setPhase('uploading');
@@ -75,7 +91,7 @@ export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAs
     try {
       uploadId = (await uploads.start({
         release: meta.release.trim() || undefined,
-        environment: meta.environment.trim() || undefined,
+        environment: meta.environment || undefined,
         build: meta.build.trim() || undefined,
       })).uploadId;
       const queue = [...files];
@@ -160,9 +176,29 @@ export function UploadPanel({ onClose, onAssessed }: { onClose: () => void; onAs
             {summary.tooBig.length > 0 && <p className="warn-text small">Larger than 50 MB: {summary.tooBig.join(', ')}</p>}
             <div className="upload-meta">
               <label>Release <input value={meta.release} placeholder="from environment.properties" onChange={(e) => setMeta({ ...meta, release: e.target.value })} /></label>
-              <label>Environment <input value={meta.environment} placeholder="from environment.properties" onChange={(e) => setMeta({ ...meta, environment: e.target.value })} /></label>
+              <label>
+                Environment
+                <select
+                  data-testid="upload-environment"
+                  value={meta.environment}
+                  required
+                  onChange={(e) => setMeta({ ...meta, environment: e.target.value as AppEnvironment })}
+                >
+                  <option value="" disabled>Choose…</option>
+                  {APP_ENVIRONMENTS.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
+                </select>
+              </label>
               <label>Build <input value={meta.build} placeholder="optional" onChange={(e) => setMeta({ ...meta, build: e.target.value })} /></label>
             </div>
+            <p className={`env-url small ${envUrl?.problem ? 'warn-text' : 'muted'}`} data-testid="upload-env-url">
+              {!meta.environment
+                ? 'Choose the environment the tests ran on: Playwright MCP re-runs failures on that environment.'
+                : envUrl?.problem
+                  ? `Failures will not be re-run: ${envUrl.problem}.`
+                  : envUrl?.url
+                    ? <>Playwright MCP re-runs failures on <span className="mono">{envUrl.url}</span></>
+                    : `Playwright MCP re-runs failures on the ${APP_ENVIRONMENTS.find((e) => e.value === meta.environment)!.label} application.`}
+            </p>
             <fieldset className="retry-count" data-testid="mcp-retry-count">
               <legend>Retry count for Playwright MCP</legend>
               <div className="segmented" role="radiogroup">

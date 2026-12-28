@@ -206,3 +206,5 @@ main{padding:20px 28px;display:flex;flex-direction:column;gap:18px;max-width:150
 .home-link{background:none;border:0;padding:0;cursor:pointer;line-height:1}.home-link:hover{color:#7dd3fc}
 .about-open{display:flex;flex-direction:column;align-items:center;gap:10px}.about-open span{font-size:14px;color:#94a3b8}
 .about-open-btn{font-size:15px;padding:10px 20px;background:linear-gradient(135deg,#2563eb,#7c3aed);box-shadow:0 6px 18px rgba(37,99,235,.35)}
+.upload-meta select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.env-url{margin:8px 0 0}

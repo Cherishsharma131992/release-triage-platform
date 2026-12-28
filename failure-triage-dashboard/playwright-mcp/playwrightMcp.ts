@@ -5,13 +5,18 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Attachment } from '../contracts/domain';
 import type { ArtifactSink } from '../contracts/adapters';
-import type { HealthCheckResult, RevalidationAdapter, RevalidationRequest, RevalidationRun } from '../contracts/adapters';
+import type { HealthCheckResult, RevalidationAdapter, RevalidationEnvironmentUrl, RevalidationRequest, RevalidationRun } from '../contracts/adapters';
+import type { TestCase } from '../contracts/domain';
+import { APP_ENVIRONMENTS, appEnvironment, environmentInfo, environmentUrlProblem, type AppEnvironment } from '../contracts/environments';
 import { planTestCase, type McpAction } from './stepPlan';
 
 export interface PlaywrightMcpConfig {
   /** Streamable HTTP endpoint of a running Playwright MCP server; when unset a local `@playwright/mcp` is spawned per attempt. */
   serverUrl: string | null;
+  /** Application URL for runs whose environment is neither Develop nor Staging (PLAYWRIGHT_BASE_URL). */
   baseUrl: string | null;
+  /** Application URL per environment: PLAYWRIGHT_BASE_URL_DEVELOP / PLAYWRIGHT_BASE_URL_STAGING. */
+  baseUrls?: Partial<Record<AppEnvironment, string | null>>;
   executablePath: string | null;
   extraArgs: string[];
   stepTimeoutMs: number;
@@ -25,6 +30,7 @@ export function playwrightMcpConfigFromEnv(env: NodeJS.ProcessEnv): PlaywrightMc
   return {
     serverUrl: env.PLAYWRIGHT_MCP_URL?.trim() || null,
     baseUrl: env.PLAYWRIGHT_BASE_URL?.trim() || null,
+    baseUrls: { develop: env.PLAYWRIGHT_BASE_URL_DEVELOP?.trim() || null, staging: env.PLAYWRIGHT_BASE_URL_STAGING?.trim() || null },
     executablePath: env.PLAYWRIGHT_MCP_EXECUTABLE_PATH?.trim() || null,
     extraArgs: (env.PLAYWRIGHT_MCP_ARGS ?? '').split(' ').filter(Boolean),
     stepTimeoutMs: Number(env.PLAYWRIGHT_MCP_STEP_TIMEOUT_MS ?? 60_000),
@@ -40,6 +46,9 @@ interface ToolResult {
 
 /** Errors where the browser itself could not run: the attempt is inconclusive, not a test failure. */
 const BROWSER_START_ERROR = /initializeServer|browserType\.launch|Executable doesn't exist|distribution '[^']+' is not found|Failed to launch|Target page, context or browser has been closed/i;
+
+/** A re-run that may not start for the run's environment (no URL for it, or a URL outside it). */
+export class EnvironmentUrlError extends Error {}
 
 const textOf = (r: ToolResult) => (r.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');
 const errorOf = (r: ToolResult) => textOf(r).replace(/^### Error\s*/, '').trim();
@@ -87,8 +96,56 @@ export class PlaywrightMcpAdapter implements RevalidationAdapter {
     }
   }
 
+  /** The environment-specific application URL, or the legacy PLAYWRIGHT_BASE_URL when it names the environment. */
+  private environmentUrl(env: AppEnvironment): RevalidationEnvironmentUrl {
+    const info = environmentInfo(env);
+    const own = this.cfg.baseUrls?.[env] ?? null;
+    const legacy = this.cfg.baseUrl && !environmentUrlProblem(this.cfg.baseUrl, env) ? this.cfg.baseUrl : null;
+    const url = own ?? legacy;
+    const problem = !url
+      ? `No ${info.label} application URL: set ${info.setting} in .env to an address that contains ${info.keyword}`
+      : environmentUrlProblem(url, env)?.replace(/^/, `${info.setting}: `) ?? null;
+    return { environment: env, label: info.label, url, problem };
+  }
+
+  environmentUrls(): RevalidationEnvironmentUrl[] {
+    return APP_ENVIRONMENTS.map((e) => this.environmentUrl(e.value));
+  }
+
+  /**
+   * The MCP actions for a test case in the run's environment. For Develop and Staging, relative steps open that
+   * environment's application URL and every URL opened must contain its keyword; other environments use PLAYWRIGHT_BASE_URL.
+   * `{environment}` in a step becomes the environment's name, for other services per environment
+   * (e.g. https://api.{environment}.myapp.com/health).
+   */
+  plan(testCase: TestCase, environment: string | null | undefined): McpAction[] {
+    const env = appEnvironment(environment);
+    const name = env ?? environment?.trim().toLowerCase();
+    const steps = name ? testCase.steps.map((s) => ({ ...s, action: s.action.replace(/\{environment\}/gi, name) })) : testCase.steps;
+    if (!env) return planTestCase(steps, this.cfg.baseUrl);
+    const { url, problem, label } = this.environmentUrl(env);
+    if (problem) throw new EnvironmentUrlError(problem);
+    const plan = planTestCase(steps, url);
+    for (const a of plan) {
+      if (a.tool !== 'browser_navigate') continue;
+      const wrong = environmentUrlProblem(String(a.args.url), env);
+      if (wrong) throw new EnvironmentUrlError(`Step ${a.step} opens ${wrong}. Use a path such as /login, which opens the ${label} application URL.`);
+    }
+    return plan;
+  }
+
+  preflight(testCase: TestCase, environment: string | null): string | null {
+    try {
+      this.plan(testCase, environment);
+      return null;
+    } catch (err) {
+      // Steps outside the grammar keep failing the attempt as before; only environment problems are reported here.
+      return err instanceof EnvironmentUrlError ? err.message : null;
+    }
+  }
+
   async runTestCase(req: RevalidationRequest): Promise<RevalidationRun> {
-    const plan = planTestCase(req.testCase.steps, this.cfg.baseUrl);
+    const plan = this.plan(req.testCase, req.environment);
     const id = `pw-${req.executionId}-${req.testCase.key}-attempt${req.attempt}-${Date.now()}`;
     const log: string[] = [];
     const trace: Array<{ step: number; action: string; tool: string; status: 'passed' | 'failed' | 'skipped'; ms: number }> = [];
