@@ -21,9 +21,9 @@ a fixed rulebook (the release policy) → shows GO, NO-GO or HOLD on a dashboard
 - [data-flow.md](data-flow.md) — what happens to a test result, step by step
 - [How the platform works.md](How%20the%20platform%20works.md) — how failures are classified, and the workflow diagram from automation run to GO / HOLD / NO-GO
 
-### Server (the brain) — `failure-triage-dashboard/server/src/`
+### Server (the brain) — `platform/server/src/`
 - [Domain & shared shapes](server/domain-types.md)
-- Integrations (the "translators" to external tools) — `failure-triage-dashboard/server/src/integrations/`:
+- Integrations (the "translators" to external tools) — `platform/server/src/integrations/`:
   [contract](server/integrations-types.md) ·
   [chooser](server/integrations-index.md) ·
   [mock factory](server/integrations-mock.md)
@@ -69,7 +69,7 @@ a fixed rulebook (the release policy) → shows GO, NO-GO or HOLD on a dashboard
   [text helpers](server/util-text.md)
 - Tests: [one page per test file](test/)
 
-### Web dashboard (the face) — `failure-triage-dashboard/web/`
+### Web dashboard (the face) — `platform/web/`
 - [App](web/App.md) · [API client](web/api.md) · [startup](web/main.md) ·
   [page shell](web/index-html.md) · [styles](web/styles.md) ·
   [build config](web/vite-config.md)

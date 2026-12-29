@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/web/src/components/AuditFooter.tsx`
+# File: `platform/web/src/components/AuditFooter.tsx`
 
 **What it is:** The audit strip at the bottom: which policy version+hash
 decided this, which AI provider/model, platform version, and timestamps.

@@ -1,4 +1,4 @@
-# File: `project-management/jira/jiraCloud.ts`
+# File: `integrations/project-management/jira/jiraCloud.ts`
 
 **What it is:** Talks to the real **Jira Cloud REST API (v3)** using your
 email + API token. It fetches issues by key, runs searches, and translates

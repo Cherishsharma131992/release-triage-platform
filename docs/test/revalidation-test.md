@@ -1,4 +1,4 @@
-# `failure-triage-dashboard/server/test/revalidation.test.ts`
+# `platform/server/test/revalidation.test.ts`
 
 Checks re-run verdicts: same unmet expectation counts as REPRODUCED even when
 worded differently, mixed results = INTERMITTENT, clean pass =

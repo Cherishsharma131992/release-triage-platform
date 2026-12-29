@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/server/src/integrations/index.ts`
+# File: `platform/server/src/integrations/index.ts`
 
 **What it is:** The **adapter chooser**. At startup it reads the environment
 variables (`ADAPTER_MODE`, `RESULTS_ADAPTER`, `TCM_ADAPTER`, `DEFECTS_ADAPTER`,

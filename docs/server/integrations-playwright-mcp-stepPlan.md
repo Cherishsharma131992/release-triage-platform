@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/playwright-mcp/stepPlan.ts`
+# File: `integrations/revalidation/playwright-mcp/stepPlan.ts`
 
 **What it is:** A translator from **human-written test steps** to concrete
 browser commands. It understands a fixed grammar like:

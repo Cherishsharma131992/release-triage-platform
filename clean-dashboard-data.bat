@@ -15,7 +15,8 @@ echo  Clean AI-Powered Automation Failure Triage ^& Release Decision Platform da
 echo  ==========================================================================
 echo  Deletes, for every way of starting the dashboard:
 echo    - saved assessments (Assessment dropdown), failure history, waivers, screenshots
-echo      (applications\demo-shop\.live, applications\demo-shop\.upload-test, failure-triage-dashboard\server\data)
+echo      (applications\demo-shop\.live, applications\demo-shop\.upload-test, applications\*\.dashboard-data,
+echo       platform\server\data)
 echo    - old Allure results that would otherwise be re-imported (applications\demo-shop\allure-reports)
 echo    - uploaded Allure results
 echo  Nothing in git is touched. Jira issues are not affected.
@@ -57,11 +58,14 @@ call :remove "applications\demo-shop\.upload-test\triage.db-wal"
 call :remove "applications\demo-shop\.upload-test\triage.db-shm"
 call :remove "applications\demo-shop\.upload-test\uploads"
 
+rem Dashboards started with scripts\run-dashboard.cmd <application>
+for /d %%A in ("applications\*") do if exist "%%~A\.dashboard-data" call :remove "%%~A\.dashboard-data"
+
 rem Plain dashboard (npm start / npm run dev)
-call :remove "failure-triage-dashboard\server\data\triage.db"
-call :remove "failure-triage-dashboard\server\data\triage.db-wal"
-call :remove "failure-triage-dashboard\server\data\triage.db-shm"
-call :remove "failure-triage-dashboard\server\data\uploads"
+call :remove "platform\server\data\triage.db"
+call :remove "platform\server\data\triage.db-wal"
+call :remove "platform\server\data\triage.db-shm"
+call :remove "platform\server\data\uploads"
 
 echo.
 if "%FOUND%"=="0" (

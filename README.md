@@ -44,7 +44,7 @@ This command runs a real pipeline end to end. Unless `.env` selects live tools, 
 
 1. Starts the **demo shop** (`applications/demo-shop/app`) with injected bugs (`BUGS=vat,search`).
 2. Runs a **real Playwright suite** (`applications/demo-shop/automation-scripts`, 14 tests). The `allure-playwright` reporter writes real Allure results with real screenshots to `applications/demo-shop/allure-reports/live/<run>`.
-3. Starts the platform with live Allure (`RESULTS_ADAPTER=live`) and **real Playwright MCP re-runs** (`REVALIDATION_ADAPTER=live`) against the shop. Zephyr test cases and Jira issues come from `applications/demo-shop/test-cases/test-cases.json` and `project-management/jira/data/jira-issues.json` (`TCM_ADAPTER=file`, `DEFECTS_ADAPTER=file`).
+3. Starts the platform with live Allure (`RESULTS_ADAPTER=live`) and **real Playwright MCP re-runs** (`REVALIDATION_ADAPTER=live`) against the shop. Zephyr test cases and Jira issues come from `applications/demo-shop/test-cases/test-cases.json` and `applications/demo-shop/jira/jira-issues.json` (`TCM_ADAPTER=file`, `DEFECTS_ADAPTER=file`).
 4. Waits until the run is assessed (including the Playwright MCP re-runs), prints a summary, and opens the dashboard in your default browser (`OPEN_DASHBOARD=false` to skip).
 
 | Test | Failure cause in the demo | Expected triage |
@@ -81,50 +81,66 @@ Notes:
   - JSON export: DEMO-101 already links DEMO-T45.
   - Live Jira: label an issue with the test's TestRail key (`C90`).
 - Recording a waiver for that defect, or resolving it, turns the result into GO.
-- When test cases come from TestRail, import new cases first (`npm run testrail:import`).
+- When test cases come from TestRail, import new cases first (`npm run testrail:import -- --app=demo-shop`).
 
 ## Project structure
 
-Loosely coupled: each tool or application lives in its own folder and plugs into the dashboard through `failure-triage-dashboard/contracts`.
+Three areas: the utility itself, the integrations it can use, and the applications it tests. Each integration and each application lives in its own folder, so adding one doesn't touch the others.
 
 ```
-project-management/
-  jira/                    Jira Cloud + JSON-export adapters, issue export (data/), tests
-test-case-management/
-  testrail/                TestRail adapter, import command, key map (mapping/), tests
-  zephyr/                  Zephyr Scale + JSON-export adapters, import command, key map (mapping/), tests
-applications/
-  demo-shop/               Application under test and how to run it
-    app/                   Demo shop (injectable bugs)
-    automation-scripts/    Playwright specs (+ support/tcmLink.ts: Allure → test case links)
-    allure-reports/        Allure results per run (git-ignored)
-    test-cases/            Source test-case catalog used by the import commands
-    playwright.config.ts  run-live-demo.mjs  run-demo.cmd
-failure-triage-dashboard/
-  contracts/               Domain model + interfaces every integration implements (adapters, plugins)
-  server/                  API, triage pipeline, classification providers, policy, store; src/integrations/registry.ts lists plugins
-  web/                     Dashboard (React + Vite)
-  allure/                  Reads Allure results of any application
-  playwright-mcp/          Re-runs failures through Playwright MCP
-  mock-data/               Built-in mock fixtures (ADAPTER_MODE=mock)
+platform/                      The utility
+  contracts/                   Domain model + interfaces every integration implements (adapters, plugins)
+  server/                      API, triage pipeline, classification, policy engine, store
+    src/integrations/registry.ts   The list of integrations the platform can use
+    src/applicationProfile.ts      Reads applications/<app>/application.json
+  web/                         Dashboard (React + Vite)
+  config/release-policy.yaml   Release policy (GO / NO-GO / HOLD rules)
+  mock-data/                   Built-in mock fixtures (ADAPTER_MODE=mock)
+integrations/                  One folder per tool, grouped by kind (see integrations/README.md)
+  automation-results/allure/   Reads Allure results
+  test-management/testrail/    TestRail adapter, local-copy fallback, import command
+  test-management/zephyr/      Zephyr Scale + local JSON adapters, import command
+  project-management/jira/     Jira Cloud + local JSON adapters
+  revalidation/playwright-mcp/ Re-runs failures through Playwright MCP
+applications/                  One folder per application under test (see applications/README.md)
+  _template/                   Copy this to add an application
+  demo-shop/
+    application.json           Environment URLs, test management tool, project management tool
+    test-cases/                Test cases (import source and local copy)
+    mapping/                   Local key -> TestRail/Zephyr ID map, written by the import
+    jira/                      Jira issues as JSON (offline demo)
+    automation-scripts/        Playwright specs (+ support/tcmLink.ts: Allure -> test case links)
+    sample-allure-results/     Ready-made uploads
+    app/                       The demo shop itself (injectable bugs)
+    run-upload-test.cmd  run-live-demo.mjs  run-demo.cmd
+scripts/
+  run-dashboard.cmd            Starts the dashboard for one application: scripts\run-dashboard.cmd <app>
+  lib/launch.mjs               Shared by the launchers
+docs/
 ```
 
-### Adding a tool or application
-- **Test case or project management tool:** add a folder (e.g. `test-case-management/xray/`) with an adapter implementing `TestCaseManagementAdapter` or `DefectTrackerAdapter` from `failure-triage-dashboard/contracts/adapters.ts`, and an `index.ts` exporting `plugins` (kind + selector value). Add it to `failure-triage-dashboard/server/src/integrations/registry.ts`, then select it with `TCM_ADAPTER=<mode>` / `DEFECTS_ADAPTER=<mode>`.
-- **Application:** add `applications/<name>/` with its code, automation scripts and Allure output, and point `ALLURE_RESULTS_DIR` at its results.
+### Adding an application
+1. Copy `applications/_template` to `applications/<app>` and fill in `application.json`: the Develop and Staging URLs, the test management tool and project, and the Jira project key. Secrets stay in `.env`.
+2. Put the test cases in `test-cases/test-cases.json` (or keep them only in TestRail), and run `npm run testrail:import -- --app=<app>` to import them and write `mapping/`.
+3. Start it: `scripts\run-dashboard.cmd <app>` (or `npm run dashboard -- <app>`), then upload the app's Allure results.
+
+Full checklist: [applications/README.md](applications/README.md).
+
+### Adding a tool
+Add `integrations/<kind>/<tool>/` with an adapter implementing the interface from `platform/contracts/adapters.ts`, export its `plugins`, and list it in `platform/server/src/integrations/registry.ts`. Steps: [integrations/README.md](integrations/README.md).
 
 ## Architecture
 
 | Area | Location |
 |---|---|
-| Domain model | `failure-triage-dashboard/contracts/domain.ts` |
-| Integration contracts / plugin registry | `failure-triage-dashboard/contracts`, `failure-triage-dashboard/server/src/integrations` |
-| Fingerprinting, history, Jira correlation, re-validation | `failure-triage-dashboard/server/src/pipeline` |
-| Classification providers (built-in rules; optional OpenAI/Anthropic LLM) | `failure-triage-dashboard/server/src/ai` |
-| Release policy (YAML + engine) | `failure-triage-dashboard/server/config/release-policy.yaml`, `failure-triage-dashboard/server/src/policy` |
-| SQLite store (history, assessments, waivers, artifacts) | `failure-triage-dashboard/server/src/store` |
-| REST API | `failure-triage-dashboard/server/src/app.ts` |
-| Dashboard (React + Vite) | `failure-triage-dashboard/web/src` |
+| Domain model | `platform/contracts/domain.ts` |
+| Integration contracts / plugin registry | `platform/contracts`, `platform/server/src/integrations` |
+| Fingerprinting, history, Jira correlation, re-validation | `platform/server/src/pipeline` |
+| Classification providers (built-in rules; optional OpenAI/Anthropic LLM) | `platform/server/src/ai` |
+| Release policy (YAML + engine) | `platform/config/release-policy.yaml`, `platform/server/src/policy` |
+| SQLite store (history, assessments, waivers, artifacts) | `platform/server/src/store` |
+| REST API | `platform/server/src/app.ts` |
+| Dashboard (React + Vite) | `platform/web/src` |
 
 ### Key principles
 - **The classifier never decides.** The classification provider (built-in rules by default, optionally an LLM) classifies failures and explains them; the release decision comes only from the versioned YAML policy. Every assessment records the policy version and hash and the classification provider/version.
@@ -136,9 +152,9 @@ failure-triage-dashboard/
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `4000` | HTTP port |
-| `DB_PATH` | `failure-triage-dashboard/server/data/triage.db` | SQLite file |
+| `DB_PATH` | `platform/server/data/triage.db` | SQLite file |
 | `UPLOADS_DIR` | `uploads/` next to `DB_PATH` | Allure results uploaded through the dashboard |
-| `POLICY_PATH` | `failure-triage-dashboard/server/config/release-policy.yaml` | Release policy |
+| `POLICY_PATH` | `platform/config/release-policy.yaml` | Release policy |
 | `ADAPTER_MODE` | `mock` | `mock` or `live`; per-integration overrides below |
 | `SEED_DEMO_DATA` | `true` with mock results | Seed demo history/waivers |
 | `MOCK_UNAVAILABLE` | – | Simulate outages, e.g. `jira,playwright` |
@@ -166,9 +182,11 @@ Use **Upload Allure results** in the dashboard header when a run did not come fr
 
 **Upload-only dashboard:** double-click `applications/demo-shop/run-upload-test.cmd`, or run `npm run demo:upload`. It opens a dashboard whose only option is **Upload Allure results**. Behind it:
 - **No other data:** `RESULTS_ADAPTER=uploads` means there's no CI results source and no demo data. Reports are saved in `applications/demo-shop/.upload-test/` and kept between launches, so the Assessment dropdown and the pass rate trend include earlier uploads. To start empty, set `FRESH=1` or run `clean-dashboard-data.bat`.
-- **Integrations:** test cases and Jira come from your `.env`. If TestRail can't be reached (e.g. an expired trial), the test cases are read from the local copy `applications/demo-shop/test-cases/test-cases.json`, and TestRail shows as degraded in the report with the reason.
+- **Integrations:** started with `APP=demo-shop`, so the tools and URLs come from `applications/demo-shop/application.json` and the accounts from your `.env`. If TestRail can't be reached (e.g. an expired trial), the test cases are read from the local copy `applications/demo-shop/test-cases/test-cases.json`, and TestRail shows as degraded in the report with the reason.
 - **MCP re-runs:** the demo shop starts twice with `BUGS=vat,search`: **Develop** on http://develop.shop.localhost:4101 and **Staging** on http://staging.shop.localhost:4102. Each upload is re-run on the environment chosen for it. Browsers resolve `*.localhost` to this machine, so no hosts file change is needed; `SHOP_PORT_DEVELOP` / `SHOP_PORT_STAGING` move them.
-- **Samples:** ready-made uploads are in `applications/demo-shop/sample-allure-results/` (`go.zip`, `no-go.zip`, `hold.zip`).
+- **Samples:** ready-made uploads are in `applications/demo-shop/sample-allure-results/` (`go.zip`, `no-go.zip`, `hold.zip`, `selected.zip`).
+
+**Any other application:** `scripts\run-dashboard.cmd <app>` (or `npm run dashboard -- <app>`) starts the same upload-only dashboard for `applications/<app>`, keeping its reports in `applications/<app>/.dashboard-data/`.
 
 Set `HEADED=0` for headless MCP re-runs. If another dashboard is running on the same port, the script stops and asks you to close it first.
 
@@ -213,20 +231,20 @@ TESTRAIL_URL=https://yourco.testrail.io
 TESTRAIL_USER=you@example.com
 TESTRAIL_API_KEY=<TestRail → My Settings → API Keys>   # also tick Administration → Site Settings → API → Enable API
 TESTRAIL_PROJECT=Failure Triage Project                # name or id; created if missing
-npm run testrail:import -- --dry-run
-npm run testrail:import        # creates the 14 cases (separated steps) under section "Failure Triage Demo" / <component>
+npm run testrail:import -- --app=demo-shop --dry-run
+npm run testrail:import -- --app=demo-shop   # creates the 14 cases (separated steps) under section "Failure Triage Demo" / <component>
 TCM_ADAPTER=testrail
 ```
-Keys are TestRail case IDs (`C123`). Component, business-critical, revalidation and script path are written as lines in the case's Preconditions (`Component: …`, `Business critical: yes`, `Playwright revalidation: approved`, `Automation script: …`), so no TestRail custom fields are needed; cases created by hand without them still load. The import writes `test-case-management/testrail/mapping/testrail-key-map.json`; with `TCM_ADAPTER=testrail` the Playwright specs report the TestRail IDs and link to the case. To link a Jira bug directly to a case, add the case ID (e.g. `C51`) as a label or in the summary; with `TCM_ADAPTER=testrail` the Jira adapter looks for `C\d+` keys.
+Keys are TestRail case IDs (`C123`). Component, business-critical, revalidation and script path are written as lines in the case's Preconditions (`Component: …`, `Business critical: yes`, `Playwright revalidation: approved`, `Automation script: …`), so no TestRail custom fields are needed; cases created by hand without them still load. The import writes `applications/demo-shop/mapping/testrail-key-map.json`; with `TCM_ADAPTER=testrail` the Playwright specs report the TestRail IDs and link to the case. To link a Jira bug directly to a case, add the case ID (e.g. `C51`) as a label or in the summary; with `TCM_ADAPTER=testrail` the Jira adapter looks for `C\d+` keys.
 
 Importing the demo test cases into your Zephyr Scale project (one-time, safe to re-run: cases whose name already exists are skipped):
 ```
 ZEPHYR_API_TOKEN=<Zephyr Scale API access token: Jira → your avatar → Zephyr API keys>
 ZEPHYR_PROJECT_KEY=SCRUM          # defaults to the first JIRA_PROJECT_KEYS entry
-npm run zephyr:import -- --dry-run   # shows what would be created
-npm run zephyr:import                # creates the 14 cases (with steps) in folder "Failure Triage Demo"
+npm run zephyr:import -- --app=demo-shop --dry-run   # shows what would be created
+npm run zephyr:import -- --app=demo-shop             # creates the 14 cases (with steps) in folder "Failure Triage Demo"
 ```
-Component, business-critical and revalidation flags are stored as labels and the script path as an `Automation script:` line in the objective, so no Zephyr custom fields are needed. The import writes `test-case-management/zephyr/mapping/zephyr-key-map.json` (local key → Zephyr key, e.g. `DEMO-T1` → `SCRUM-T1`); with `TCM_ADAPTER=live` the Playwright specs report the Zephyr keys, so the platform reads the cases from Zephyr. Jira bugs should reference the Zephyr keys (e.g. label `SCRUM-T4`) to be linked directly.
+Component, business-critical and revalidation flags are stored as labels and the script path as an `Automation script:` line in the objective, so no Zephyr custom fields are needed. The import writes `integrations/test-management/zephyr/mapping/zephyr-key-map.json` (local key → Zephyr key, e.g. `DEMO-T1` → `SCRUM-T1`); with `TCM_ADAPTER=live` the Playwright specs report the Zephyr keys, so the platform reads the cases from Zephyr. Jira bugs should reference the Zephyr keys (e.g. label `SCRUM-T4`) to be linked directly.
 
 | Integration | Switch | Live settings |
 |---|---|---|

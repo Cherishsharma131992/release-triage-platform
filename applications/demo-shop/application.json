@@ -1,0 +1,17 @@
+{
+  "name": "Demo Shop",
+  "description": "Sample web shop used to demo the platform. run-upload-test.cmd starts both environments locally.",
+  "environments": {
+    "develop": { "url": "http://develop.shop.localhost:4101" },
+    "staging": { "url": "http://staging.shop.localhost:4102" }
+  },
+  "testManagement": {
+    "tool": "testrail",
+    "testCases": "test-cases/test-cases.json",
+    "keyMap": "mapping/testrail-key-map.json",
+    "useLocalCopyWhenUnavailable": true
+  },
+  "projectManagement": {
+    "tool": "jira"
+  }
+}

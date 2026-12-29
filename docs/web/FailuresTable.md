@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/web/src/components/FailuresTable.tsx`
+# File: `platform/web/src/components/FailuresTable.tsx`
 
 **What it is:** The full table of failed tests: key, name, classification,
 re-run verdict, Jira match, release impact. Filterable by category; clicking

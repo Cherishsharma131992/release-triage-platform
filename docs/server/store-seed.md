@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/server/src/store/seed.ts`
+# File: `platform/server/src/store/seed.ts`
 
 **What it is:** Fills an empty database with the demo's fake history and
 waivers (computed with the real fingerprint code, so matching behaves

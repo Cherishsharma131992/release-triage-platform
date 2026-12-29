@@ -1,6 +1,7 @@
 node_modules/
 dist/
-/failure-triage-dashboard/server/data/
+/platform/server/data/
+applications/*/.dashboard-data/
 *.db
 *.db-journal
 .env

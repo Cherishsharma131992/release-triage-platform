@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/web/src/components/DefectsPanel.tsx`
+# File: `platform/web/src/components/DefectsPanel.tsx`
 
 **What it is:** The Jira issues relevant to this release — key, summary,
 status, severity, release impact (BLOCKING/MEDIUM/LOW), waiver state — with

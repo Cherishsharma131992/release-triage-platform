@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "dist"
+  },
+  "include": [
+    "src",
+    "../contracts",
+    "../mock-data",
+    "../../integrations"
+  ],
+  "exclude": [
+    "../../**/test/**",
+    "../contracts/testing/**"
+  ]
+}

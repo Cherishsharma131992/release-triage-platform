@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/web/src/api.ts`
+# File: `platform/web/src/api.ts`
 
 **What it is:** The dashboard's phone line to the server — one typed
 function per API endpoint (`fetchLatest`, `fetchAssessment`, `fetchFailure`,

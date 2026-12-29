@@ -1,0 +1,19 @@
+{
+  "name": "My Application",
+  "description": "One line about the application under test.",
+  "environments": {
+    "develop": { "url": "https://dev.myapp.example" },
+    "staging": { "url": "https://staging.myapp.example" }
+  },
+  "testManagement": {
+    "tool": "testrail",
+    "project": "My Application",
+    "testCases": "test-cases/test-cases.json",
+    "keyMap": "mapping/testrail-key-map.json",
+    "useLocalCopyWhenUnavailable": true
+  },
+  "projectManagement": {
+    "tool": "jira",
+    "projectKeys": ["MYAPP"]
+  }
+}

@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/server/src/config.ts`
+# File: `platform/server/src/config.ts`
 
 **What it is:** Reads environment variables once and exposes them with
 sensible defaults: port 4000, DB path, policy file path, dashboard build
