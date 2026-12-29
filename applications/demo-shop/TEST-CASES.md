@@ -1,7 +1,7 @@
 # Demo shop: automated test cases
 
 45 automated Playwright test cases. Each test is linked to its test case with `zephyr('DEMO-T…')` in the spec;
-`test-case-management/testrail/mapping/testrail-key-map.json` maps the DEMO-T keys to TestRail ids.
+`applications/demo-shop/mapping/testrail-key-map.json` maps the DEMO-T keys to TestRail ids.
 
 "Expected result" assumes the demo shop runs with the injected `vat` and `search` bugs
 (as `e2e:random`, `e2e:tests` and `demo:live` start it). The GO / NO-GO / HOLD suites each run against

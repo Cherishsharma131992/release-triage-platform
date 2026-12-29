@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/contracts/domain.ts`
+# File: `platform/contracts/domain.ts`
 
 **What it is:** The project's dictionary. It defines, in TypeScript, what
 every important *thing* looks like: an Execution (one test run), a TestResult

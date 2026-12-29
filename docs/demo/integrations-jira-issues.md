@@ -1,4 +1,4 @@
-# File: `project-management/jira/data/jira-issues.json`
+# File: `applications/demo-shop/jira/jira-issues.json`
 
 **What it is:** The stand-in Jira export: defects like DEMO-101 (the search
 bug, linked to DEMO-T4) with statuses, severities, components and labels.

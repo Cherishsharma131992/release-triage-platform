@@ -1,4 +1,4 @@
-# File: `test-case-management/zephyr/zephyrScale.ts`
+# File: `integrations/test-management/zephyr/zephyrScale.ts`
 
 **What it is:** Talks to the real **Zephyr Scale Cloud API (v2)**. Given test
 keys like `DEMO-T4`, it fetches each test case's name, objective, steps,

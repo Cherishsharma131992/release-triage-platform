@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/playwright-mcp/playwrightMcp.ts`
+# File: `integrations/revalidation/playwright-mcp/playwrightMcp.ts`
 
 **What it is:** The re-run engine. It drives a **real web browser** through
 the Playwright MCP tool — either a running MCP server (`PLAYWRIGHT_MCP_URL`)

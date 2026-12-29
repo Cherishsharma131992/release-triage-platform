@@ -5,10 +5,11 @@ import * as allure from 'allure-js-commons';
 const env = process.env;
 const tcm = (env.TCM_ADAPTER ?? (env.ADAPTER_MODE === 'live' ? 'live' : 'mock')).toLowerCase();
 /** Local key → remote key, written by `npm run zephyr:import` / `npm run testrail:import`; used only when cases come from that tool. */
-const tcmDir = path.resolve(__dirname, '..', '..', '..', '..', 'test-case-management');
+/** This application's mapping folder (applications/demo-shop/mapping). */
+const mappingDir = path.resolve(__dirname, '..', '..', 'mapping');
 const keyMapFile =
   env.TCM_KEY_MAP_FILE ??
-  { live: path.join(tcmDir, 'zephyr', 'mapping', 'zephyr-key-map.json'), testrail: path.join(tcmDir, 'testrail', 'mapping', 'testrail-key-map.json') }[tcm];
+  { live: path.join(mappingDir, 'zephyr-key-map.json'), testrail: path.join(mappingDir, 'testrail-key-map.json') }[tcm];
 const keyMap: Record<string, string> = keyMapFile && fs.existsSync(keyMapFile) ? JSON.parse(fs.readFileSync(keyMapFile, 'utf8')) : {};
 const testRailUrl = env.TESTRAIL_URL?.replace(/\/+$/, '');
 

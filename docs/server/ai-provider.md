@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/server/src/ai/provider.ts`
+# File: `platform/server/src/ai/provider.ts`
 
 **What it is:** The contract every AI provider must follow. Given a
 `FailureAnalysisInput` (everything we know about a failure), it must return

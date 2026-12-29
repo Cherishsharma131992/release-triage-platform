@@ -4,8 +4,8 @@
   "private": true,
   "description": "AI-Powered Automation Failure Triage & Release Decision Platform: GO/NO-GO/HOLD release decisions from automation runs",
   "workspaces": [
-    "failure-triage-dashboard/server",
-    "failure-triage-dashboard/web",
+    "platform/server",
+    "platform/web",
     "applications/demo-shop"
   ],
   "scripts": {
@@ -19,6 +19,7 @@
     "demo:no-go": "npm run build && npm run live -w @rtp/demo-shop -- --suite=no-go",
     "demo:hold": "npm run build && npm run live -w @rtp/demo-shop -- --suite=hold",
     "demo:random": "npm run build && npm run live -w @rtp/demo-shop -- --suite=all --random",
+    "dashboard": "npm run build && node scripts/run-dashboard.mjs",
     "demo:upload": "npm run build && npm run upload-test -w @rtp/demo-shop",
     "e2e:all": "npm run e2e:all -w @rtp/demo-shop",
     "e2e:random": "npm run build && npm run e2e:random -w @rtp/demo-shop --",

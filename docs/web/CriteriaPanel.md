@@ -1,4 +1,4 @@
-# File: `failure-triage-dashboard/web/src/components/CriteriaPanel.tsx`
+# File: `platform/web/src/components/CriteriaPanel.tsx`
 
 **What it is:** Lists every release-policy check that ran — its name, PASS or
 FAIL, and the evidence behind it (e.g. "pass rate 57% < 80%").

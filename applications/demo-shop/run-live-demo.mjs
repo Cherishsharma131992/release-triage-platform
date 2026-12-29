@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(demoDir, '..', '..');
-const platformEntry = path.join(root, 'failure-triage-dashboard', 'server', 'dist', 'failure-triage-dashboard', 'server', 'src', 'index.js');
+const platformEntry = path.join(root, 'platform', 'server', 'dist', 'platform', 'server', 'src', 'index.js');
 const live = path.join(demoDir, '.live');
 // Settings from the repo-root .env (e.g. live Jira); variables already set in the shell win.
 const envFile = process.env.ENV_FILE ?? path.join(root, '.env');
@@ -74,7 +74,7 @@ function start(cmd, args, opts) {
  * tagged in its spec with zephyr('DEMO-T…'), and the TestRail key map translates C-ids to DEMO-T keys.
  */
 function testsForKeys(list) {
-  const keyMapFile = path.join(root, 'test-case-management', 'testrail', 'mapping', 'testrail-key-map.json');
+  const keyMapFile = path.join(demoDir, 'mapping', 'testrail-key-map.json');
   const keyMap = fs.existsSync(keyMapFile) ? JSON.parse(fs.readFileSync(keyMapFile, 'utf8')) : {};
   const toLocal = Object.fromEntries(Object.entries(keyMap).map(([local, tr]) => [String(tr).toUpperCase(), local]));
   const scriptsDir = path.join(demoDir, 'automation-scripts');
@@ -254,7 +254,7 @@ try {
         TCM_ADAPTER: env.TCM_ADAPTER ?? 'file',
         ZEPHYR_TESTCASES_FILE: path.join(demoDir, 'test-cases', 'test-cases.json'),
         DEFECTS_ADAPTER: env.DEFECTS_ADAPTER ?? 'file',
-        JIRA_ISSUES_FILE: path.join(root, 'project-management', 'jira', 'data', 'jira-issues.json'),
+        JIRA_ISSUES_FILE: path.join(demoDir, 'jira', 'jira-issues.json'),
         REVALIDATION_ADAPTER: 'live',
         PLAYWRIGHT_BASE_URL: shopUrl,
         PLAYWRIGHT_MCP_EXECUTABLE_PATH: browserPath,
